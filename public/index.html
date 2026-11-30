@@ -74,6 +74,10 @@ select{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);bor
 .play button{flex:1;padding:14px 8px;font-size:1.05rem}
 .play button.big{flex:2;font-weight:700;border-color:var(--accent);color:var(--accent)}
 .heard{font-size:1.25rem;font-weight:700;margin:6px 0 0}
+.say{cursor:pointer;border-bottom:1px dotted var(--muted);border-radius:3px}
+.say:hover,.say:focus-visible{color:var(--accent);border-bottom-color:var(--accent)}
+.say.on{background:var(--okbg);color:var(--ok)}
+.saytip{margin:0 0 10px}
 .snd{margin-left:auto;padding:2px 10px;font-size:.85rem}
 .pl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .pl span{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.92rem}
@@ -195,6 +199,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 <section id="map" class="card" hidden></section>
 
 <section id="ref" class="card" hidden>
+  <p class="hint saytip">🔊 Tap any verb or form to hear it in French.</p>
   <p class="hint" id="rpre"></p>
   <div class="wrap"><table id="rt"></table></div>
   <p class="hint" id="rules"></p>
@@ -557,6 +562,16 @@ function lCheck(){if(!L.cur)return;if(L.done){lNew();return}var a=$("la"),v=a.va
 function lSkip(){if(!L.cur)return;if(!L.done){L.t++;L.k=0;lUpd()}lNew()}
 $("la").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();lCheck()}});
 
+/* ---------- Tap to hear (cheat sheet and memory map) ---------- */
+function esc(t){return String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
+function sp(say,html){return'<span class="say" role="button" tabindex="0" data-say="'+esc(say)+'" aria-label="Hear '+esc(say)+'">'+(html==null?esc(say):html)+"</span>"}
+function strip(h){return String(h).replace(/<[^>]*>/g,"")}
+function hear(el){SAY.prime();SAY.say(el.getAttribute("data-say"));
+  var on=document.querySelectorAll(".say.on");for(var i=0;i<on.length;i++)on[i].classList.remove("on");
+  el.classList.add("on");clearTimeout(hear.t);hear.t=setTimeout(function(){el.classList.remove("on")},1200)}
+document.addEventListener("click",function(e){var t=e.target.closest&&e.target.closest(".say");if(t)hear(t)});
+document.addEventListener("keydown",function(e){if((e.key==="Enter"||e.key===" ")&&e.target.classList&&e.target.classList.contains("say")){e.preventDefault();hear(e.target)}});
+
 /* ---------- Cheat sheet ---------- */
 function renderRef(){var L=DS(),past=TN==="past",h="";
   if(past)h="<tr><th>Verb</th><th>Participle</th><th>Auxiliary</th></tr>";
@@ -567,9 +582,9 @@ function renderRef(){var L=DS(),past=TN==="past",h="";
     if(TN==="fut"&&g==="fstem"){var FO=["Être","Avoir","Aller","Faire","Voir","Devoir","Savoir","Pouvoir","Vouloir","Venir","Tenir","Envoyer","Mourir","Courir","Valoir","Pleuvoir","Falloir","Recevoir"];
       ord.sort(function(a,b){var x=FO.indexOf(L[a][0]),y=FO.indexOf(L[b][0]);return(x<0?99:x)-(y<0?99:y)})}
     ord.forEach(function(i){var d=L[i];if(d[3]!==g||(!visible(i)&&!(past&&g==="etre")&&TN!=="fut"))return;
-      rows+="<tr><td><b>"+d[0]+"</b><br><small>"+d[1]+(TN==="fut"&&g==="fstem"?" · stem "+d[2][0].replace(/ai$/,"")+"-":"")+"</small></td>";
-      if(past)rows+="<td>"+d[5]+"</td><td>"+d[6]+"</td>";
-      else d[2].forEach(function(f,k){rows+="<td>"+(d[4]&&k!==2?"–":f.split("/").join(" / "))+"</td>"});
+      rows+="<tr><td><b>"+sp(d[0].toLowerCase(),d[0])+"</b><br><small>"+d[1]+(TN==="fut"&&g==="fstem"?" · stem "+d[2][0].replace(/ai$/,"")+"-":"")+"</small></td>";
+      if(past)rows+="<td>"+sp(d[5]+", "+spoken(0,d[2][0],d[4]),d[5])+"</td><td>"+sp(d[6])+"</td>";
+      else d[2].forEach(function(f,k){rows+="<td>"+(d[4]&&k!==2?"–":sp(f.split("/").map(function(a){return spoken(k,a,d[4])}).join(", "),f.split("/").join(" / ")))+"</td>"});
       rows+="</tr>"});
     if(rows)h+='<tr><td class="gh" colspan="'+(past?3:7)+'">'+GL[g]+"</td></tr>"+rows});
   $("rt").innerHTML=h;$("rpre").innerHTML=(TN==="fut"?FUT_REG:"");$("rules").innerHTML=(TN==="fut"?FUT_IRR:rulesText())}
@@ -590,18 +605,18 @@ var MAP=[
 var ETV=[["Devenir","to become"],["Revenir","to come back"],["Monter","to climb"],["Rester","to stay"],["Sortir","to go out"],["Venir","to come"],["Aller","to go"],["Naître","to be born"],["Descendre","to descend"],["Entrer","to enter"],["Rentrer","to re-enter"],["Tomber","to fall"],["Retourner","to turn around"],["Arriver","to arrive"],["Mourir","to die"],["Partir","to leave"]];
 var AGR=[["je","nothing","e"],["tu","nothing","e"],["il","nothing","not applicable"],["elle","not applicable","e"],["nous","s","es"],["vous","s","es"],["ils","s","not applicable"],["elles","not applicable","es"]];
 var ETPART=["*devenu","*revenu","monté","resté","sorti","*venu","allé","*né","descendu","entré","rentré","tombé","retourné","arrivé","*mort","parti"];
-function mapIntro(){var h="<h3>Formula</h3><p><b>subject + avoir/être (present) + past participle</b></p>";
+function mapIntro(){var h="<p class='hint saytip'>🔊 Tap any verb or participle to hear it in French.</p><h3>Formula</h3><p><b>subject + avoir/être (present) + past participle</b></p>";
   h+="<h3>Step 1: Find the auxiliary</h3><p class='tip'>These 16 verbs use être (DR MRS VANDERTRAMP). Every other verb uses avoir. Highlighted participles are irregular. Reflexive (pronominal) verbs also use être.</p><div class='wrap'><table><tr><th>Verb</th><th>Participle</th><th>English</th></tr>";
-  ETV.forEach(function(r,i){var p=ETPART[i],irr=p.charAt(0)==="*";if(irr)p=p.slice(1);h+="<tr><td><mark>"+r[0].charAt(0)+"</mark>"+r[0].slice(1).toLowerCase()+"</td><td class='pp'>"+(irr?"<mark>"+p+"</mark>":p)+"</td><td class='en'>"+r[1]+"</td></tr>"});
+  ETV.forEach(function(r,i){var p=ETPART[i],irr=p.charAt(0)==="*";if(irr)p=p.slice(1);h+="<tr><td>"+sp(r[0].toLowerCase(),"<mark>"+r[0].charAt(0)+"</mark>"+r[0].slice(1).toLowerCase())+"</td><td class='pp'>"+sp(p+", je suis "+p,irr?"<mark>"+p+"</mark>":p)+"</td><td class='en'>"+r[1]+"</td></tr>"});
   h+="</table></div>";
-  h+="<h3>Step 2: Regular participles</h3><p class='tip'>Use this only if the verb is not in the irregular list below.</p><div class='wrap'><table><tr><th>Ending</th><th>Rule</th><th>Example</th></tr><tr><td><mark>-er</mark></td><td>replace er with é</td><td class='pp'>parler → parlé</td></tr><tr><td><mark>-ir</mark></td><td>remove the r</td><td class='pp'>finir → fini</td></tr><tr><td><mark>-re</mark></td><td>replace re with u</td><td class='pp'>vendre → vendu</td></tr></table></div>";
+  h+="<h3>Step 2: Regular participles</h3><p class='tip'>Use this only if the verb is not in the irregular list below.</p><div class='wrap'><table><tr><th>Ending</th><th>Rule</th><th>Example</th></tr><tr><td><mark>-er</mark></td><td>replace er with é</td><td class='pp'>"+sp("parler, parlé","parler → parlé")+"</td></tr><tr><td><mark>-ir</mark></td><td>remove the r</td><td class='pp'>"+sp("finir, fini","finir → fini")+"</td></tr><tr><td><mark>-re</mark></td><td>replace re with u</td><td class='pp'>"+sp("vendre, vendu","vendre → vendu")+"</td></tr></table></div>";
   h+="<h3>Step 3: Irregular participles</h3><p class='tip'>Same order as your notes. Highlighted letters are the underlined part of the infinitive.</p>";return h}
 function mapAgree(){var h="<h3>Step 4: Agreement (être verbs only)</h3><p class='tip'>Add the ending to the participle, following the subject.</p><div class='wrap'><table><tr><th>Subject</th><th>Masculine</th><th>Feminine</th></tr>";
   AGR.forEach(function(r){h+="<tr><td><b>"+r[0]+"</b></td><td>"+r[1]+"</td><td>"+r[2]+"</td></tr>"});
-  return h+"</table></div><p class='tip'>Examples: je suis allé (m) / allé<mark>e</mark> (f); nous sommes allé<mark>s</mark> (m) / allé<mark>es</mark> (f); elle est allé<mark>e</mark>; elles sont allé<mark>es</mark>.</p>"}
+  return h+"</table></div><p class='tip'>Examples: "+sp("je suis allé")+" (m) / "+sp("je suis allée","allé<mark>e</mark>")+" (f); "+sp("nous sommes allés","nous sommes allé<mark>s</mark>")+" (m) / "+sp("nous sommes allées","allé<mark>es</mark>")+" (f); "+sp("elle est allée","elle est allé<mark>e</mark>")+"; "+sp("elles sont allées","elles sont allé<mark>es</mark>")+". Tap them: the added e and s are silent, so masculine and feminine sound the same.</p>"}
 function renderMap(){var h=mapIntro();
   MAP.forEach(function(g){h+="<h3>"+g[0]+"</h3><p class='tip'>"+g[1]+"</p><div class='wrap'><table><tr><th>Infinitive</th><th>Participle</th><th>English</th></tr>";
-    g[2].forEach(function(r){h+="<tr><td>"+r[0]+"</td><td class='pp'>"+r[1]+"</td><td class='en'>"+r[2]+"</td></tr>"});h+="</table></div>"});
+    g[2].forEach(function(r){h+="<tr><td>"+sp(strip(r[0]),r[0])+"</td><td class='pp'>"+sp(r[1])+"</td><td class='en'>"+r[2]+"</td></tr>"});h+="</table></div>"});
   $("map").innerHTML=h+mapAgree()}
 
 $("thint").textContent=HINTS[TN];

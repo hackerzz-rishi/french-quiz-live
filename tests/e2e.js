@@ -96,6 +96,25 @@ const mockSpeech = () => {
     await p.press("#la", "Enter");
     ok(!(await p.evaluate(() => L.done)), "Enter moves on to the next question");
 
+    // ---- tap to hear: cheat sheet and memory map ----
+    const tap = async (sel, text) => { await p.locator(sel, { hasText: text }).first().click(); return lastSaid(p); };
+    await p.click("#tRef"); await p.click("#sAll");
+    ok((await tap("#rt .say", /^Venir$/)) === "venir", "cheat sheet: tapping Venir says 'venir'");
+    ok((await tap("#rt .say", /^venons$/)) === "nous venons", "cheat sheet: tapping venons says 'nous venons'");
+    ok((await tap("#rt .say", /^viennent$/)) === "ils viennent", "cheat sheet: tapping viennent says 'ils viennent'");
+    ok((await tap("#rt .say", /^ai$/)) === "j'ai", "cheat sheet: elision j'ai");
+    await p.locator("#rt .say", { hasText: /^vais$/ }).first().focus(); await p.keyboard.press("Enter");
+    ok((await lastSaid(p)) === "je vais", "cheat sheet: Enter key on a form plays it");
+    await p.click("#nFut"); await p.click("#tRef");
+    ok((await tap("#rt .say", /^viendrons$/)) === "nous viendrons", "cheat sheet (future): 'nous viendrons'");
+    await p.click("#nPast"); await p.click("#tMap");
+    ok(await p.isVisible("#map .saytip"), "memory map shows the tap-to-hear hint");
+    ok((await tap("#map .say", /^venir$/)) === "venir", "memory map: tapping venir says 'venir'");
+    ok((await tap("#map .pp .say", /^venu$/)) === "venu, je suis venu", "memory map: être verb says 'venu, je suis venu'");
+    ok((await tap("#map .pp .say", /^pris$/)) === "pris", "memory map: irregular participle 'pris'");
+    ok((await tap("#map .say", /^allées$/)) === "nous sommes allées", "memory map: agreement example plays");
+    ok((await tap("#map .pp .say", /^parler → parlé$/)) === "parler, parlé", "memory map: regular example plays");
+
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {
     console.log("FAIL " + e.message); failed++;
