@@ -549,7 +549,7 @@ function lPick(n,b){if(L.done||!L.cur)return;var d=DS()[L.cur.v],ok=n===d[0],bs=
   for(var i=0;i<bs.length;i++){bs[i].disabled=true;if(bs[i].textContent===d[0])bs[i].className="ok"}if(!ok)b.className="bad";
   lReveal(ok,ok?"Correct! You heard:":"It was "+d[0]+". You heard:")}
 function lCheck(){if(!L.cur)return;if(L.done){lNew();return}var a=$("la"),v=a.value.trim();if(!v)return;
-  var c=L.cur,d=DS()[c.v],right=d[2][c.p],pr=d[4]?"il":SPRON[c.p];
+  var c=L.cur,d=DS()[c.v],right=d[2][c.p];
   // accept the form with or without its pronoun (je / j' / il / elle ...)
   var bare=v.replace(/^(ils|elles|je|tu|il|elle|on|nous|vous)\s+|^j['’]\s*/i,"");
   var ok=match(v,right)||match(bare,right);

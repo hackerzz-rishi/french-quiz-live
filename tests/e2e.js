@@ -1,0 +1,107 @@
+// Browser tests: lobby, game codes, timer, full group game, listening practice and listening game.
+// Run: npm run test:e2e   (needs the "playwright" package and Chromium)
+const { chromium } = require("playwright");
+process.env.PORT = process.env.PORT || "3918";
+const { server } = require("../server.js");
+const URL = "http://localhost:" + process.env.PORT + "/";
+
+let failed = 0;
+const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) failed++; };
+
+// Replace the browser's speech engine with a recorder, so tests can check what would be said.
+const mockSpeech = () => {
+  window.__said = [];
+  Object.defineProperty(window, "speechSynthesis", { configurable: true, value: {
+    speaking: false, pending: false, getVoices: () => [{ name: "Test français", lang: "fr-FR" }],
+    speak: (u) => { if (u.text.trim()) window.__said.push({ t: u.text, rate: u.rate, lang: u.lang }); },
+    cancel() {}, addEventListener() {} } });
+  window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+};
+
+(async () => {
+  const browser = await chromium.launch();
+  const errors = [];
+  const newPage = async (name) => {
+    const ctx = await browser.newContext({ viewport: { width: 390, height: 844 } });
+    await ctx.addInitScript(mockSpeech);
+    const p = await ctx.newPage();
+    p.on("pageerror", (e) => errors.push(name + ": " + e.message));
+    await p.goto(URL);
+    return p;
+  };
+  const lastSaid = (p) => p.evaluate(() => (window.__said[window.__said.length - 1] || {}).t);
+  try {
+    // ---- lobby + game codes ----
+    const host = await newPage("host");
+    await host.click("#aPlay"); await host.fill("#gName", "Deepak"); await host.click("#gCreateBtn");
+    await host.waitForSelector("#gLobby:not([hidden])");
+    const code = (await host.textContent("#gRoomCode")).trim();
+    ok(/^[A-HJKMNP-Z2-9]{5}$/.test(code), "host gets a 5-character code (" + code + ")");
+    ok(await host.isDisabled("#gStart"), "start is disabled until a friend joins");
+
+    const amy = await newPage("amy");
+    await amy.click("#aPlay"); await amy.fill("#gName", "Amy");
+    for (const bad of ["paris7", code.slice(0, 4) + (code[4] === "A" ? "B" : "A")]) {
+      await amy.fill("#gCode", bad); await amy.click("#gJoinBtn");
+      await amy.waitForFunction(() => /not a valid|No game found/.test(document.getElementById("gMsg").textContent));
+      ok(await amy.isVisible("#gJoin"), "wrong code '" + bad + "' is refused");
+    }
+    await amy.fill("#gCode", code.toLowerCase()); await amy.click("#gJoinBtn");
+    await amy.waitForSelector("#gLobby:not([hidden])");
+    await host.waitForFunction(() => !document.getElementById("gStart").disabled);
+    ok(/2 players/.test(await host.textContent("#gStart")), "start unlocks when a friend joins");
+    ok(await amy.isHidden("#gCfg"), "only the host can start");
+
+    // ---- full game with timer ----
+    await host.selectOption("#cQt", "10");
+    await host.click("#gStart");
+    for (const p of [host, amy]) await p.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
+    const t1 = parseInt(await host.textContent("#gTime"), 10);
+    await host.waitForTimeout(1500);
+    const t2 = parseInt(await host.textContent("#gTime"), 10);
+    ok(t1 <= 10 && t2 < t1, "timer counts down (" + t1 + "s -> " + t2 + "s)");
+    const n = await host.evaluate(() => window.__gs.n);
+    for (let q = 0; q < n; q++) for (const p of [host, amy]) {
+      await p.waitForFunction((qq) => window.__gs.i === qq && !window.__gs.answered, q, { timeout: 20000 });
+      await p.locator("#gOpts button").first().click();
+    }
+    for (const p of [host, amy]) await p.waitForFunction(() => window.__gs.screen === "end", null, { timeout: 10000 });
+    await host.waitForFunction(() => /win|tie/i.test(document.getElementById("gWin").textContent));
+    ok(true, "two players finish a " + n + "-question game together");
+
+    // ---- listening group game ----
+    await host.click("#gBack"); await host.selectOption("#cKind", "listen"); await host.click("#gStart");
+    for (const p of [host, amy]) await p.waitForFunction(() => window.__gs.i === 0 && window.__gs.cfg.kind === "listen", null, { timeout: 15000 });
+    await amy.waitForTimeout(200);
+    const hs = await lastSaid(host), as = await lastSaid(amy);
+    ok(hs && hs === as, "both players hear the same French form (" + hs + ")");
+    const ans = await amy.evaluate(() => window.__gs.qs[0].ans);
+    await amy.locator("#gOpts button").nth(ans).click();
+    ok(/You heard/.test(await amy.textContent("#gEng")), "after answering, the spoken form is shown");
+
+    // ---- listening practice ----
+    const p = await newPage("practice");
+    await p.click("#tListen"); await p.waitForTimeout(500);
+    const said = await lastSaid(p);
+    ok(!!said, "opening Listening speaks a form (" + said + ")");
+    ok(!(await p.textContent("#listen")).includes(said), "the form is not written before answering");
+    const verb = await p.evaluate(() => DS()[L.cur.v][0]);
+    await p.locator("#lm button", { hasText: new RegExp("^" + verb + "$") }).click();
+    ok(/Correct/.test(await p.textContent("#lfb")), "Which verb? accepts the right verb");
+    await p.click("#lkConj"); await p.waitForTimeout(300);
+    await p.evaluate(() => { L.cur = { v: DS().findIndex((d) => d[0] === "Venir"), p: 3 }; L.done = false; $("la").readOnly = false; lPlay(false); });
+    ok((await lastSaid(p)) === "venir… nous", "Teacher asks says 'venir… nous'");
+    await p.fill("#la", "venons"); await p.press("#la", "Enter");
+    ok(/Correct/.test(await p.textContent("#lfb")), "Teacher asks accepts 'venons'");
+    await p.press("#la", "Enter");
+    ok(!(await p.evaluate(() => L.done)), "Enter moves on to the next question");
+
+    ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
+  } catch (e) {
+    console.log("FAIL " + e.message); failed++;
+  }
+  await browser.close();
+  server.close();
+  console.log(failed ? failed + " test(s) failed" : "All browser tests passed");
+  process.exit(failed ? 1 : 0);
+})();

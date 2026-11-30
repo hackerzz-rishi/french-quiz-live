@@ -11,20 +11,27 @@ const MAX_PER_ROOM = 30;       // players in one room code
 const MAX_MSG = 4096;          // bytes per message
 const MAX_PRESENCE = 2048;     // bytes of presence per client
 const MAX_GAMES = 5000;        // open game codes kept in memory
-const GAME_IDLE_MS = 60 * 60 * 1000; // an empty game is forgotten after 1 hour
+const GAME_IDLE_MS = 60 * 60 * 1000;   // an empty game is forgotten after 1 hour
+const UNJOINED_MS = 10 * 60 * 1000;    // a code nobody ever joined is forgotten after 10 minutes
 
 // Game codes are created by the server and kept here. Joining any other code is refused,
 // so a typo can never drop someone into a stranger's room.
 const CODE_ALPHABET = "abcdefghjkmnpqrstuvwxyz23456789"; // no 0/o, 1/l/i look-alikes
 const CODE_RE = /^[a-hjkmnp-z2-9]{5}$/;
-const games = new Map(); // code -> { createdAt, lastActive }
+const games = new Map(); // code -> { createdAt, lastActive, joined }
 
 const app = express();
 app.disable("x-powered-by");
 app.get("/healthz", (_req, res) => res.type("text").send("ok"));
 app.post("/api/games", (_req, res) => {
   pruneGames();
-  if (games.size >= MAX_GAMES) return res.status(503).json({ error: "busy" });
+  // when full, drop the oldest game that has nobody in it; games with players are never dropped
+  if (games.size >= MAX_GAMES) {
+    let oldest = null;
+    for (const [code, g] of games) if (members(code).length === 0 && (!oldest || g.lastActive < oldest[1].lastActive)) oldest = [code, g];
+    if (!oldest) return res.status(503).json({ error: "busy" });
+    games.delete(oldest[0]);
+  }
   let code = null;
   for (let k = 0; k < 50 && !code; k++) {
     let c = "";
@@ -33,7 +40,7 @@ app.post("/api/games", (_req, res) => {
   }
   if (!code) return res.status(503).json({ error: "busy" });
   const now = Date.now();
-  games.set(code, { createdAt: now, lastActive: now });
+  games.set(code, { createdAt: now, lastActive: now, joined: false });
   res.status(201).json({ code });
 });
 app.get("/api/games/:code", (req, res) => {
@@ -101,6 +108,7 @@ wss.on("connection", (ws) => {
     c.presence = next;
     const rc = roomOf(c);
     touch(rc); touch(before);
+    if (rc && games.has(rc)) games.get(rc).joined = true;
     if (before && before !== rc) pushRoom(before);
     pushRoom(rc, c);
   });
@@ -117,7 +125,8 @@ function touch(rc) { const g = rc && games.get(rc); if (g) g.lastActive = Date.n
 function pruneGames() {
   const now = Date.now();
   for (const [code, g] of games) {
-    if (now - g.lastActive > GAME_IDLE_MS && members(code).length === 0) games.delete(code);
+    const idle = now - g.lastActive;
+    if ((idle > GAME_IDLE_MS || (!g.joined && idle > UNJOINED_MS)) && members(code).length === 0) games.delete(code);
   }
 }
 setInterval(pruneGames, 60000).unref();
@@ -132,4 +141,4 @@ setInterval(() => {
 }, 25000);
 
 server.listen(PORT, () => console.log("French quiz live on port " + PORT));
-module.exports = { server, games };
+module.exports = { server, games, pruneGames, MAX_GAMES };

@@ -18,6 +18,14 @@ const create = async () => (await (await fetch("http://localhost:3917/api/games"
   await wait(200);
   ok(x.errors.includes("no_game") && (!x.last || x.last.length <= 1), "joining an unknown code over WebSocket is refused");
   x.close();
+  const { games, pruneGames, MAX_GAMES } = require("./server.js");
+  games.set("abcde", { createdAt: 0, lastActive: Date.now() - 11 * 60 * 1000, joined: false });
+  pruneGames();
+  ok(!games.has("abcde"), "a code nobody joined expires after 10 minutes");
+  const saved = new Map(games);
+  for (let i = 0; games.size < MAX_GAMES; i++) games.set("f" + i, { createdAt: 0, lastActive: Date.now(), joined: true });
+  ok((await fetch("http://localhost:3917/api/games", { method: "POST" })).status === 201, "creating still works when the game list is full");
+  games.clear(); for (const [k, v] of saved) games.set(k, v);
   const a = await open(), b = await open(), c = await open();
   a.send(JSON.stringify({ type: "presence", patch: { n: "Deepak", t: 1, st: "lobby", rc: g1 } }));
   b.send(JSON.stringify({ type: "presence", patch: { n: "Friend", t: 2, st: "lobby", rc: g1 } }));
