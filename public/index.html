@@ -750,13 +750,13 @@ function updConn(){var b=$("gConn");if(ROOM&&!GS.solo){var all=0;try{all=ROOM.pe
   if(bad){b.hidden=false;b.textContent="Not connected to the game server"+(GS.connErr?" ("+GS.connErr+")":"")+". Reconnecting…";st.disabled=true;return}
   // the host can only start once at least one friend has joined
   st.disabled=np<2;st.textContent=np<2?"Waiting for friends to join…":"Start quiz for "+np+" players";
-  var meHost=(function(){var h=hostOf(players());return!!(h&&h.sameTab)})();
+  var meHost=(function(){var ps=players();return amHost(ps,hostOf(ps))})();
   if(GS.screen==="lobby"&&np<2&&!meHost&&Date.now()-GS.joinedAt>8000){b.hidden=false;b.textContent="Nobody else is in game "+GS.rc.toUpperCase()+" yet. Check that the code matches the one your friend sent."}
   else b.hidden=true}
 function monitor(){clearInterval(GS.mon);GS.mon=setInterval(function(){if(!ROOM)return;
   var c=true;try{c=ROOM.connected?ROOM.connected():true}catch(e){}
   if(!c){if(!GS.downSince)GS.downSince=Date.now()}else GS.downSince=0;updConn()},1000)}
-function enterRoom(room,code,name,creator){GS.lastN=0;ROOM=room;GS.solo=!!room.stub;GS.connErr=null;GS.downSince=0;GS.joinedAt=Date.now();$("gRoomCode").textContent=code.toUpperCase();$("gShare").hidden=GS.solo;$("gShareMsg").textContent=GS.solo?"":(creator?"Send this code (or the invite link) to your friends. You can start once they appear below.":"");GS.ignoreG=null;GS.G=null;GS.rc=code;monitor();
+function enterRoom(room,code,name,creator){GS.lastN=0;GS.seenOthers=false;ROOM=room;GS.solo=!!room.stub;GS.connErr=null;GS.downSince=0;GS.joinedAt=Date.now();$("gRoomCode").textContent=code.toUpperCase();$("gShare").hidden=GS.solo;$("gShareMsg").textContent=GS.solo?"":(creator?"Send this code (or the invite link) to your friends. You can start once they appear below.":"");GS.ignoreG=null;GS.G=null;GS.rc=code;monitor();
   pres({n:name,t:ROOM.now?ROOM.now():Date.now(),st:"lobby",rc:code,h:creator?1:null});
   UNSUB=ROOM.onPeers(onNet,function(e){if(e&&e.code==="no_game"){leaveRoom();msg("This game is no longer available (it may have expired or the server restarted). Create a new game.");return}GS.connErr=(e&&e.code)||"error";updConn()});
   scr("lobby");onNet()}
@@ -791,10 +791,13 @@ function leaveRoom(){clearInterval(GS.mon);clearInterval(GS.tick);GS.tick=null;G
 function backToLobby(){clearInterval(GS.tick);GS.tick=null;GS.adv=false;GS.pending=null;
   pres({st:"lobby",g:null,cfg:null,a:0,s:0,c:0,ms:0});scr("lobby");onNet()}
 
-function renderLobby(ps){if(GS.lastN&&ps.length>GS.lastN)SND.join();GS.lastN=ps.length;var box=$("gPlayers");box.innerHTML="";var h=hostOf(ps);$("gCount").textContent="Players ("+ps.length+")";
+// A friend who joined with a code only acts as host after seeing the other players
+// (for example if the creator leaves), never while their first player list is still loading.
+function amHost(ps,h){if(!h||!h.sameTab)return false;if(h.presence.h||GS.solo)return true;return!!GS.seenOthers}
+function renderLobby(ps){if(ps.length>1)GS.seenOthers=true;if(GS.lastN&&ps.length>GS.lastN)SND.join();GS.lastN=ps.length;var box=$("gPlayers");box.innerHTML="";var h=hostOf(ps),isHost=amHost(ps,h);if(h&&h.sameTab&&!isHost)h=null;$("gCount").textContent="Players ("+ps.length+")";
   ps.forEach(function(p){var s=document.createElement("span");if(p.sameTab)s.className="me";s.textContent=(h&&p.peer===h.peer?"★ ":"")+nm(p)+(p.sameTab?" (you)":"");box.appendChild(s)});
-  var isHost=!!(h&&h.sameTab);$("gCfg").hidden=!isHost;
-  $("gWait").hidden=isHost;if(!isHost&&h)$("gWait").textContent="You're in! Waiting for "+nm(h)+" (host) to start the quiz.";
+  $("gCfg").hidden=!isHost;
+  $("gWait").hidden=isHost;$("gWait").textContent=h?"You're in! Waiting for "+nm(h)+" (host) to start the quiz.":"Waiting for the host…";
   $("gSpec").hidden=!(h&&h.presence.st==="play"&&GS.ignoreG&&h.presence.g===GS.ignoreG)}
 function startGame(){SND.unlock();var cfg={tn:$("cTn").value,set:$("cSet").value,kind:$("cKind").value,n:parseInt($("cN").value,10),qt:parseInt($("cQt").value,10),seed:Math.floor(Math.random()*2147483647)};
   var g="g"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36);beginGame(g,cfg,true)}
