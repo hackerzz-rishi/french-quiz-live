@@ -23,4 +23,5 @@ Practice → **🎧 Listening** trains your ear, so you recognise verbs when som
 
 Works for present, past and future, with the same verb filters as the other modes. **▶ Listen** replays and **🐢 Slow** speaks slowly.
 In Play with friends, the host can choose **🎧 Listening** or **Mixed with listening** questions.
+**Tap to hear:** in the Cheat sheet and the past-tense Memory map, tap any verb, conjugated form or participle to hear it ("venons" plays "nous venons").
 Speech uses the browser's built-in French voice (no audio files). If a device has no French voice, the page says how to install one.
