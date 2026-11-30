@@ -14,3 +14,13 @@ Live scoreboard, highest score wins, and the next round pulls everyone in automa
   Generated in the browser (no audio files). Use the Sound on/off button to mute; the choice is remembered.
 
 Run: `npm install && npm start` (PORT env var supported). Health check: /healthz. Tests: `npm test`.
+
+## Listening practice
+Practice → **🎧 Listening** trains your ear, so you recognise verbs when someone says them (nothing is written until you answer):
+- **Which verb?** hear a form such as "nous venons" and pick the infinitive.
+- **Write what you hear:** dictation; the pronoun is optional.
+- **Teacher asks:** hear "venir… nous" and type the conjugated form.
+
+Works for present, past and future, with the same verb filters as the other modes. **▶ Listen** replays and **🐢 Slow** speaks slowly.
+In Play with friends, the host can choose **🎧 Listening** or **Mixed with listening** questions.
+Speech uses the browser's built-in French voice (no audio files). If a device has no French voice, the page says how to install one.

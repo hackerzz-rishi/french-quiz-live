@@ -70,6 +70,10 @@ select{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);bor
 .bar.urgent i{background:var(--bad)}
 .timer{font-variant-numeric:tabular-nums;font-weight:700;color:var(--ink);min-width:3.2em}
 .timer.urgent{color:var(--bad)}
+.play{display:flex;gap:8px;margin:6px 0 12px}
+.play button{flex:1;padding:14px 8px;font-size:1.05rem}
+.play button.big{flex:2;font-weight:700;border-color:var(--accent);color:var(--accent)}
+.heard{font-size:1.25rem;font-weight:700;margin:6px 0 0}
 .snd{margin-left:auto;padding:2px 10px;font-size:.85rem}
 .pl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
 .pl span{border:1px solid var(--line);border-radius:999px;padding:4px 10px;font-size:.92rem}
@@ -105,6 +109,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
   <button id="tTable" onclick="setMode('table')">Full table</button>
   <button id="tFr2en" onclick="setMode('fr2en')">French → English</button>
   <button id="tEn2fr" onclick="setMode('en2fr')">English → French</button>
+  <button id="tListen" onclick="setMode('listen')">🎧 Listening</button>
   <button id="tRef" onclick="setMode('ref')">Cheat sheet</button>
   <button id="tMap" onclick="setMode('map')" hidden>Memory map</button>
 </div>
@@ -158,6 +163,24 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
   <div class="row"><button class="primary" id="ec" onclick="checkE()">Check</button><button onclick="skipE()">Skip</button></div>
 </section>
 
+<section id="listen" class="card" hidden>
+  <div class="stats"><span>Score <b id="ls">0</b>/<b id="lt">0</b></span><span>Streak <b id="lk">0</b></span><span>Best <b id="lb">0</b></span></div>
+  <div class="tabs" id="lsub">
+    <button id="lkVerb" class="on" onclick="setLK('verb')">Which verb?</button>
+    <button id="lkDict" onclick="setLK('dict')">Write what you hear</button>
+    <button id="lkConj" onclick="setLK('conj')">Teacher asks</button>
+  </div>
+  <p class="q" id="lq"></p>
+  <div class="play"><button class="big" id="lplay" onclick="lPlay(false)">▶ Listen</button><button onclick="lPlay(true)">🐢 Slow</button></div>
+  <div class="mc" id="lm"></div>
+  <input type="text" id="la" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Your answer">
+  <div class="fb" id="lfb" aria-live="polite"></div>
+  <p class="heard" id="lshow"></p>
+  <div class="row"><button class="primary" id="lcb" onclick="lCheck()">Check</button><button id="lskip" onclick="lSkip()">Skip</button></div>
+  <p class="hint" id="lhint">Nothing is written down until you answer, just like in class. Press ▶ as many times as you like.</p>
+  <p class="fb bad" id="lwarn" hidden></p>
+</section>
+
 <section id="pc" class="card" hidden>
   <div class="stats"><span>Score <b id="ps">0</b>/<b id="pt">0</b></span><span>Streak <b id="pk">0</b></span></div>
   <p class="q" id="pq"></p>
@@ -204,7 +227,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
     <div id="gCfg" hidden>
       <div class="fld"><label for="cTn">Tense</label><select id="cTn"><option value="pres">Present</option><option value="past">Past (passé composé)</option><option value="fut">Future</option></select></div>
       <div class="fld"><label for="cSet">Verbs</label><select id="cSet"><option value="all">Regular and irregular</option><option value="irr">Irregular only</option><option value="reg">Regular only</option></select></div>
-      <div class="fld"><label for="cKind">Questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option></select></div>
+      <div class="fld"><label for="cKind">Questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option><option value="listen">🎧 Listening (hear it, pick the verb)</option><option value="mixall">Mixed with listening</option></select></div>
       <div class="fld"><label for="cN">Number of questions</label><select id="cN"><option>10</option><option>15</option><option>20</option></select></div>
       <div class="fld"><label for="cQt">Time per question</label><select id="cQt"><option value="10">10 seconds</option><option value="15">15 seconds</option><option value="20" selected>20 seconds</option><option value="30">30 seconds</option></select></div>
       <div class="row"><button class="primary" id="gStart" disabled>Waiting for friends to join…</button></div>
@@ -219,6 +242,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
     <p class="verb sm" id="gVerb"></p>
     <p class="eng" id="gEng"></p>
     <p class="q" id="gAsk"></p>
+    <div class="play" id="gPlay" hidden><button class="big" id="gSay">▶ Hear again</button><button id="gSlow">🐢 Slow</button></div>
     <div class="mc" id="gOpts"></div>
     <div class="fb" id="gFb" aria-live="polite"></div>
     <div class="wrap"><table class="rank" id="gBoard"></table></div>
@@ -383,16 +407,16 @@ function renderChips(){var c=$("chips");c.innerHTML="";
     b.onclick=function(){S()[i]=!S()[i];renderChips();restart()};c.appendChild(b)})}
 function selAll(x){var old=S();SEL[TN]=DS().map(function(d,i){return visible(i)?x:old[i]});renderChips();restart()}
 function selGroup(g){var old=S();SEL[TN]=DS().map(function(d,i){return visible(i)?d[3]===g:old[i]});renderChips();restart()}
-function restart(){newQuick();newTable();newF();newE();pcNew()}
+function restart(){newQuick();newTable();newF();newE();pcNew();lNew(true)}
 
 /* ---------- Navigation ---------- */
 function view(){if(MODE==="map"&&TN!=="past")MODE="quick";if(MODE==="ref"&&TN==="past")MODE="map";$("tRef").hidden=(TN==="past");var sec=MODE;if(MODE==="quick"&&TN==="past"&&SUB!=="form")sec="pc";
-  ["quick","table","fr2en","en2fr","pc","ref","map"].forEach(function(k){$(k).hidden=(k!==sec)});
-  ["quick","table","fr2en","en2fr","ref","map"].forEach(function(k){$("t"+k[0].toUpperCase()+k.slice(1)).className=(k===MODE?"on":"")});
+  ["quick","table","fr2en","en2fr","listen","pc","ref","map"].forEach(function(k){$(k).hidden=(k!==sec)});
+  ["quick","table","fr2en","en2fr","listen","ref","map"].forEach(function(k){$("t"+k[0].toUpperCase()+k.slice(1)).className=(k===MODE?"on":"")});
   $("tMap").hidden=(TN!=="past");
   $("filters").hidden=(MODE==="ref"||MODE==="map");$("psub").hidden=!(TN==="past"&&MODE==="quick");
   document.querySelector("main").className=(MODE==="ref"?"wide":"")}
-function setMode(m){MODE=m;view()}
+function setMode(m){MODE=m;view();if(m==="listen"){SAY.prime();lCheckVoice();if(!L.cur||L.done)lNew();else setTimeout(function(){lPlay(false)},250)}}
 function setSub(s){SUB=s;var ids={form:"uF",aux:"uA",part:"uP"};Object.keys(ids).forEach(function(k){$(ids[k]).className=(k===s?"on":"")});view();pcNew()}
 function setSet(s){set=s;["Irr","Reg","All"].forEach(function(k){$("s"+k).className=(k.toLowerCase()===s?"on":"")});renderGroups();renderChips();renderRef();restart()}
 function setTense(t){TN=t;["Pres","Past","Fut"].forEach(function(k){$("n"+k).className=(k.toLowerCase()===t?"on":"")});
@@ -480,6 +504,59 @@ function pcCheck(){if(!PC.cur)return;if(PC.done){pcNew();return}var a=$("pa"),v=
 function pcSkip(){if(!PC.cur)return;if(!PC.done){PC.t++;PC.k=0;pcUpd()}pcNew()}
 $("pa").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();pcCheck()}});
 
+/* ---------- Listening (French speech from the browser, no audio files) ---------- */
+var SAY=(function(){var ss=window.speechSynthesis,voice=null,primed=false;
+  function pickVoice(){if(!ss)return;var vs=ss.getVoices().filter(function(v){return/^fr([-_]|$)/i.test(v.lang)}),fr=vs.filter(function(v){return/fr[-_]fr/i.test(v.lang)});
+    voice=fr.filter(function(v){return/google|natural|premium|enhanced|neural|am[ée]lie|thomas|audrey/i.test(v.name)})[0]||fr[0]||vs[0]||null}
+  if(ss){pickVoice();try{ss.addEventListener("voiceschanged",pickVoice)}catch(e){ss.onvoiceschanged=pickVoice}}
+  function go(t,slow){var u=new SpeechSynthesisUtterance(t);u.lang="fr-FR";if(voice)u.voice=voice;u.rate=slow?0.55:0.9;ss.speak(u)}
+  return{supported:function(){return!!ss},french:function(){return!!voice},
+    say:function(t,slow){if(!ss)return false;if(ss.speaking||ss.pending){ss.cancel();setTimeout(function(){go(t,slow)},80)}else go(t,slow);return true},
+    // iPhones only allow speech after a tap, so speak a silent word on the first tap
+    prime:function(){if(!ss||primed)return;primed=true;try{var u=new SpeechSynthesisUtterance(" ");u.volume=0;ss.speak(u)}catch(e){}}}})();
+window.SAY=SAY;
+var SPRON=["je","tu","il","nous","vous","ils"];
+function spoken(i,f,imp){var w=f.split("/")[0];if(imp)return"il "+w;if(i===0&&/^[aeiouhéèêàâîïôûœ]/i.test(w))return"j'"+w;return SPRON[i]+" "+w}
+window.spoken=spoken;
+var L={kind:"verb",cur:null,done:false,s:0,t:0,k:0,b:0};
+function lUpd(){$("ls").textContent=L.s;$("lt").textContent=L.t;$("lk").textContent=L.k;$("lb").textContent=L.b}
+function lCheckVoice(){var w=$("lwarn");
+  if(!SAY.supported()){w.hidden=false;w.textContent="This browser cannot speak. Try Chrome, Safari or Edge.";return}
+  w.hidden=SAY.french();w.textContent="No French voice was found on this device, so the accent may sound wrong. On Android: Settings → Text-to-speech → install French. On iPhone: Settings → Accessibility → Spoken Content → Voices → French."}
+function setLK(k){L.kind=k;["Verb","Dict","Conj"].forEach(function(x){$("lk"+x).className=(x.toLowerCase()===k?"on":"")});lNew()}
+function lText(){var c=L.cur;if(!c)return"";var d=DS()[c.v],f=d[2][c.p];
+  if(L.kind==="conj")return d[0].toLowerCase()+"… "+(d[4]?"il":SPRON[c.p]);
+  return spoken(c.p,f,d[4])}
+function lPlay(slow){SAY.prime();if(L.cur)SAY.say(lText(),slow);var a=$("la");if(!a.hidden&&!L.done)a.focus({preventScroll:true})}
+function lNew(quiet){var o=draw("listen-"+L.kind,true),a=$("la"),m=$("lm");L.done=false;
+  $("lfb").textContent="";$("lfb").className="fb";$("lshow").textContent="";a.value="";a.className="";a.readOnly=false;m.innerHTML="";$("lcb").textContent="Check";
+  if(o===null){L.cur=null;$("lq").textContent="Pick at least one verb above.";return}
+  if(WRAP){roundMsg("lfb","Round complete: "+L.s+"/"+L.t+". Starting a new round.");L.s=0;L.t=0;L.k=0;lUpd()}
+  L.cur={v:o.v,p:o.p};var d=DS()[o.v];
+  if(L.kind==="verb"){$("lq").textContent="Listen. Which verb is it?";a.hidden=true;$("lcb").hidden=true;
+    var opts=[d[0]],all=shuffle(DS().map(function(x){return x[0]}));
+    for(var i=0;i<all.length&&opts.length<4;i++)if(opts.indexOf(all[i])<0)opts.push(all[i]);
+    shuffle(opts).forEach(function(n){var b=document.createElement("button");b.textContent=n;b.onclick=function(){lPick(n,b)};m.appendChild(b)})}
+  else{a.hidden=false;$("lcb").hidden=false;
+    $("lq").textContent=L.kind==="dict"?"Listen and type exactly what you hear (pronoun optional).":"Your teacher says a verb and a person. Type the conjugated form.";
+    a.placeholder=L.kind==="dict"?"for example: nous venons":"for example: venons"}
+  if(!quiet&&MODE==="listen")setTimeout(function(){lPlay(false)},250)}
+function lReveal(ok,msg){var c=L.cur,d=DS()[c.v];L.done=true;L.t++;if(ok){L.s++;L.k++;if(L.k>L.b)L.b=L.k}else L.k=0;lUpd();
+  var f=$("lfb");f.className="fb "+(ok?"ok":"bad");f.textContent=msg;
+  $("lshow").textContent=showAns(c.p,d[2][c.p],d[4])+"  ("+d[0].toLowerCase()+", "+d[1]+")";
+  $("lcb").textContent="Next";$("lcb").hidden=false;$("la").readOnly=true}
+function lPick(n,b){if(L.done||!L.cur)return;var d=DS()[L.cur.v],ok=n===d[0],bs=$("lm").children;
+  for(var i=0;i<bs.length;i++){bs[i].disabled=true;if(bs[i].textContent===d[0])bs[i].className="ok"}if(!ok)b.className="bad";
+  lReveal(ok,ok?"Correct! You heard:":"It was "+d[0]+". You heard:")}
+function lCheck(){if(!L.cur)return;if(L.done){lNew();return}var a=$("la"),v=a.value.trim();if(!v)return;
+  var c=L.cur,d=DS()[c.v],right=d[2][c.p];
+  // accept the form with or without its pronoun (je / j' / il / elle ...)
+  var bare=v.replace(/^(ils|elles|je|tu|il|elle|on|nous|vous)\s+|^j['’]\s*/i,"");
+  var ok=match(v,right)||match(bare,right);
+  a.className=ok?"ok":"bad";lReveal(ok,ok?"Correct!":"Not quite. The answer is:")}
+function lSkip(){if(!L.cur)return;if(!L.done){L.t++;L.k=0;lUpd()}lNew()}
+$("la").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();lCheck()}});
+
 /* ---------- Cheat sheet ---------- */
 function renderRef(){var L=DS(),past=TN==="past",h="";
   if(past)h="<tr><th>Verb</th><th>Participle</th><th>Auxiliary</th></tr>";
@@ -528,7 +605,7 @@ function renderMap(){var h=mapIntro();
   $("map").innerHTML=h+mapAgree()}
 
 $("thint").textContent=HINTS[TN];
-renderMap();renderGroups();renderChips();renderRef();view();newQuick();newTable();newF();newE();upd();
+renderMap();renderGroups();renderChips();renderRef();view();newQuick();newTable();newF();newE();upd();lNew(true);lUpd();
 </script>
 <script>
 (function(){
@@ -589,7 +666,7 @@ var SND=(function(){var ctx=null,on=true;try{on=localStorage.getItem("fq-sound")
     g.gain.exponentialRampToValueAtTime(0.0001,t+d);o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+d+0.03)}
   function seq(fs,step,d,type,vol){fs.forEach(function(f,i){tone(f,d,type,vol,i*step)})}
   function label(){var b=document.querySelectorAll(".snd");for(var i=0;i<b.length;i++){b[i].textContent=on?"🔊 Sound on":"🔇 Sound off";b[i].setAttribute("aria-pressed",on?"true":"false")}}
-  return{unlock:function(){if(on)ac()},label:label,
+  return{unlock:function(){if(on)ac();try{window.SAY.prime()}catch(e){}},label:label,
     toggle:function(){on=!on;try{localStorage.setItem("fq-sound",on?"on":"off")}catch(e){}label();if(on){ac();tone(660,.1,"sine",.15)}},
     tick:function(){tone(1046,.06,"square",.05)},
     count:function(){tone(523,.16,"sine",.2)},
@@ -618,11 +695,16 @@ function qMean(d,all,R){var ans=d[1],ks=[key(ans)],dist=[];
   shuf(all.slice(),R).forEach(function(o){var k=key(o[1]);if(dist.length<3&&ks.indexOf(k)<0){ks.push(k);dist.push(o[1])}});
   var opts=shuf([ans].concat(dist),R);
   return{t:"mean",verb:d[0],opts:opts,ans:opts.indexOf(ans)}}
+function qListen(d,all,R){var pi=d[4]?2:Math.floor(R()*6),ans=d[0],dist=[];
+  shuf(all.slice(),R).forEach(function(o){if(dist.length<3&&o[0]!==ans&&dist.indexOf(o[0])<0)dist.push(o[0])});
+  var opts=shuf([ans].concat(dist),R);
+  return{t:"listen",verb:d[0],eng:d[1],say:window.spoken(pi,d[2][pi],d[4]),opts:opts,ans:opts.indexOf(ans)}}
 function buildQs(cfg){var R=rng(cfg.seed),all=D[cfg.tn],
     pool=all.filter(function(d){return cfg.set==="all"||(cfg.set==="reg")===gReg(cfg.tn,d)});
   if(!pool.length)pool=all.slice();
   var order=[];while(order.length<cfg.n)order=order.concat(shuf(pool.slice(),R));order=order.slice(0,cfg.n);
-  return order.map(function(d){var k=cfg.kind==="mix"?(R()<.5?"form":"mean"):cfg.kind;return k==="form"?qForm(d,all,R):qMean(d,all,R)})}
+  return order.map(function(d){var k=cfg.kind==="mix"?(R()<.5?"form":"mean"):cfg.kind==="mixall"?["form","mean","listen"][Math.floor(R()*3)]:cfg.kind;
+    return k==="form"?qForm(d,all,R):k==="listen"?qListen(d,all,R):qMean(d,all,R)})}
 
 /* ---------- room helpers ---------- */
 function pres(p){try{var r=ROOM.presence(p);if(r&&r.catch)r.catch(function(e){GS.connErr=(e&&e.code)||"error";updConn()})}catch(e){}}
@@ -711,8 +793,9 @@ function countdown(n,g){if(GS.G!==g||GS.screen!=="play")return;if(n===0)SND.go()
 /* ---------- questions ---------- */
 function showQ(i){GS.lastTick=0;$("gTime").textContent=Math.round(GS.qt/1000)+"s";$("gTime").className="timer";$("gBar").className="bar";GS.i=i;GS.answered=false;GS.picked=-1;GS.adv=false;GS.shownAt=Date.now();var q=GS.qs[i];
   $("gProg").textContent="Question "+(i+1)+" of "+GS.n;$("gScore").textContent=GS.score;$("gBarI").style.width="100%";$("gFb").textContent="";$("gFb").className="fb";
-  $("gVerb").textContent=q.verb;$("gEng").textContent=q.t==="form"?q.eng:"";
-  $("gAsk").innerHTML="";if(q.t==="form"){$("gAsk").appendChild(document.createTextNode("Which form goes with "));var b=document.createElement("b");b.textContent=q.pron;$("gAsk").appendChild(b);$("gAsk").appendChild(document.createTextNode("?"))}else $("gAsk").textContent="What does it mean?";
+  $("gVerb").textContent=q.t==="listen"?"🎧 Listen":q.verb;$("gEng").textContent=q.t==="form"?q.eng:"";$("gPlay").hidden=q.t!=="listen";
+  if(q.t==="listen"){$("gAsk").textContent="Which verb did you hear?";window.SAY.say(q.say)}
+  else{$("gAsk").innerHTML="";if(q.t==="form"){$("gAsk").appendChild(document.createTextNode("Which form goes with "));var b=document.createElement("b");b.textContent=q.pron;$("gAsk").appendChild(b);$("gAsk").appendChild(document.createTextNode("?"))}else $("gAsk").textContent="What does it mean?"}
   var m=$("gOpts");m.innerHTML="";q.opts.forEach(function(t,k){var bt=document.createElement("button");bt.textContent=t;bt.onclick=function(){submit(k)};m.appendChild(bt)})}
 function submit(k){if(GS.answered||GS.screen!=="play"||GS.i<0)return;GS.answered=true;GS.picked=k;var q=GS.qs[GS.i],ok=k===q.ans,t=Math.min(Date.now()-GS.shownAt,GS.qt);
   if(k<0)SND.timeup();else if(ok)SND.ok();else SND.bad();$("gBar").className="bar";$("gTime").className="timer";
@@ -720,6 +803,7 @@ function submit(k){if(GS.answered||GS.screen!=="play"||GS.i<0)return;GS.answered
   pres({a:GS.i+1,s:GS.score,c:GS.correct,ms:GS.ms});
   var bs=$("gOpts").children;for(var j=0;j<bs.length;j++){bs[j].disabled=true;if(j===q.ans)bs[j].className="ok";else if(j===k)bs[j].className="bad"}
   $("gScore").textContent=GS.score;var f=$("gFb");f.className="fb "+(ok?"ok":"bad");f.textContent=k<0?"Time is up. Answer: "+q.opts[q.ans]:(ok?"Correct, +"+pts:"Not quite. Answer: "+q.opts[q.ans]);
+  if(q.t==="listen"){$("gEng").textContent="You heard: "+q.say+" ("+q.verb.toLowerCase()+", "+q.eng+")"}
   onNet()}
 function others(){return inGame().filter(function(p){return !p.sameTab&&p.presence.st==="play"})}
 function allAnswered(){return others().every(function(p){return(p.presence.a||0)>=GS.i+1})}
@@ -755,6 +839,7 @@ function onNet(){if(!ROOM)return;var ps=players(),h=hostOf(ps);updConn();
 /* ---------- wiring ---------- */
 function app(m){$("practice").hidden=(m!=="prac");$("play").hidden=(m!=="play");$("aPrac").className=(m==="prac"?"on":"");$("aPlay").className=(m==="play"?"on":"")}
 $("aPrac").onclick=function(){app("prac")};$("aPlay").onclick=function(){app("play")};
+$("gSay").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say)};$("gSlow").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say,true)};
 $("gCreateBtn").onclick=doCreate;[].forEach.call(document.querySelectorAll(".snd"),function(b){b.onclick=SND.toggle});SND.label();$("gCopyLink").onclick=copyLink;$("gJoinBtn").onclick=function(){doJoin()};$("gSoloBtn").onclick=doSolo;$("gStart").onclick=startGame;
 $("gLeave").onclick=leaveRoom;$("gLeave2").onclick=leaveRoom;$("gBack").onclick=backToLobby;
 $("gCode").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();doJoin()}});
