@@ -110,12 +110,12 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
   <button id="nPres" class="on" onclick="setTense('pres')">Present<small>présent</small></button>
   <button id="nPast" onclick="setTense('past')">Past<small>passé composé</small></button>
   <button id="nFut" onclick="setTense('fut')">Future<small>futur simple</small></button>
+  <button id="nFpro" onclick="setTense('fpro')">Futur proche<small>going to</small></button>
+  <button id="nPrec" onclick="setTense('prec')">Passé récent<small>have just</small></button>
+  <button id="nImpv" onclick="setTense('impv')">Impératif<small>orders: do it!</small></button>
   <button id="nImp" onclick="setTense('imp')">Imparfait<small>was / used to</small></button>
-  <button id="nPqp" onclick="setTense('pqp')">Plus-que-parfait<small>had done</small></button>
-  <button id="nFant" onclick="setTense('fant')">Futur antérieur<small>will have done</small></button>
   <button id="nCond" onclick="setTense('cond')">Conditionnel<small>would</small></button>
-  <button id="nCpas" onclick="setTense('cpas')">Cond. passé<small>would have done</small></button>
-  <button id="nSubj" onclick="setTense('subj')">Subjonctif<small>que … (wish, need)</small></button>
+  <button id="nGer" onclick="setTense('ger')">Gérondif<small>en …ant (while)</small></button>
 </div>
 <div class="tabs" id="sets"><button id="sIrr" class="on" onclick="setSet('irr')">Irregular</button><button id="sReg" onclick="setSet('reg')">Regular</button><button id="sAll" onclick="setSet('all')">Combined</button></div>
 <p class="hint" id="thint"></p>
@@ -243,7 +243,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
     <p class="hint" id="gDiag"></p>
     <div class="banner" id="gSpec" hidden>A game is in progress. You will join the next one.</div>
     <div id="gCfg" hidden>
-      <div class="fld"><label for="cTn">Tense</label><select id="cTn"><option value="pres">Present</option><option value="past">Past (passé composé)</option><option value="fut">Future (futur simple)</option><option value="imp">Imparfait</option><option value="pqp">Plus-que-parfait</option><option value="fant">Futur antérieur</option><option value="cond">Conditionnel</option><option value="cpas">Conditionnel passé</option><option value="subj">Subjonctif</option></select></div>
+      <div class="fld"><label for="cTn">Tense</label><select id="cTn"><option value="pres">Present</option><option value="past">Past (passé composé)</option><option value="fut">Future (futur simple)</option><option value="fpro">Futur proche</option><option value="prec">Passé récent</option><option value="impv">Impératif</option><option value="imp">Imparfait</option><option value="cond">Conditionnel présent</option><option value="ger">Gérondif</option></select></div>
       <div class="fld"><label for="cSet">Verbs</label><select id="cSet"><option value="all">Regular and irregular</option><option value="irr">Irregular only</option><option value="reg">Regular only</option></select></div>
       <div class="fld"><label for="cKind">Questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option><option value="listen">🎧 Listening (hear it, pick the verb)</option><option value="mixall">Mixed with listening</option></select></div>
       <div class="fld"><label for="cN">Number of questions</label><select id="cN"><option>10</option><option>15</option><option>20</option></select></div>
@@ -368,7 +368,7 @@ function futGrp(n){var l=n.toLowerCase();if(STEM[n])return"fstem";if(/yer$/.test
 function futRow(n,e,imp){return[n,e,FE.map(function(en){return futStems(n).map(function(s){return s+en}).join("/")}),futGrp(n),!!imp]}
 var FUT=V.map(function(v){return futRow(v[0],v[1])}).concat([futRow("Mourir","to die"),futRow("Valoir","to be worth"),futRow("Pleuvoir","to rain",1),futRow("Falloir","to be necessary",1)]);
 
-/* ---------- More tenses: imparfait, plus-que-parfait, futur antérieur, conditionnel, conditionnel passé, subjonctif ---------- */
+/* ---------- More tenses: futur proche, passé récent, impératif, imparfait, conditionnel, gérondif ---------- */
 // Verbs that only exist in the past/future lists, with the present forms the rules need.
 var PEXTRA=[["Mourir","to die",["meurs","meurs","meurt","mourons","mourez","meurent"],"extra"],
   ["Valoir","to be worth",["vaux","vaux","vaut","valons","valez","valent"],"extra"],
@@ -389,34 +389,34 @@ var IMP=PV.map(function(d){var st=d[0]==="Être"?"ét":nousStem(d);
 function condGrp(n){return{fstem:"kstem",fyer:"kyer",fer:"ker",fir:"kir",fre:"kre"}[futGrp(n)]}
 var COND=FUT.map(function(f){return[f[0],f[1],SIX.map(function(e){return futStems(f[0]).map(function(s){return s+e}).join("/")}),condGrp(f[0]),f[4]]});
 
-// Subjonctif présent: ils form − ent + e, es, e, ent; nous/vous use the nous stem + ions, iez.
-var SUBJ_IRR={"Être":["sois","sois","soit","soyons","soyez","soient"],"Avoir":["aie","aies","ait","ayons","ayez","aient"],
-  "Aller":["aille","ailles","aille","allions","alliez","aillent"],"Faire":["fasse","fasses","fasse","fassions","fassiez","fassent"],
-  "Pouvoir":["puisse","puisses","puisse","puissions","puissiez","puissent"],"Savoir":["sache","saches","sache","sachions","sachiez","sachent"],
-  "Vouloir":["veuille","veuilles","veuille","voulions","vouliez","veuillent"],"Valoir":["vaille","vailles","vaille","valions","valiez","vaillent"],
-  "Pleuvoir":["","","pleuve","","",""],"Falloir":["","","faille","","",""]};
-var SE=["e","es","e","ions","iez","ent"];
-function subjForms(d){if(SUBJ_IRR[d[0]])return SUBJ_IRR[d[0]];
-  var ils=d[2][5].split("/").map(function(f){return f.replace(/ent$/,"")}),ns=nousStem(d);
-  return SE.map(function(e,k){return(k===3||k===4)?soft(ns,e)+e:ils.map(function(s){return s+e}).join("/")})}
-function subjGrp(d){if(SUBJ_IRR[d[0]])return"sirr";var g=d[3];
-  if(g==="er"||g==="yer"||g==="cer"||g==="ger")return"ser";if(g==="ir2")return"sir";if(g==="re2")return"sre";
-  return d[2][5].split("/")[0].replace(/ent$/,"")===nousStem(d)?"s1":"s2"}
-var SUBJ=PV.map(function(d){return[d[0],d[1],subjForms(d),subjGrp(d),!!d[4]]});
+// Futur proche: aller (present) + infinitive. Passé récent: venir (present) + de + infinitive.
+var ALLER=["vais","vas","va","allons","allez","vont"],VENIRP=["viens","viens","vient","venons","venez","viennent"];
+function inf(d){return d[0].toLowerCase()}
+function de(i){return/^[aeiouhéèêîôûœ]/i.test(i)?"d’"+i:"de "+i}
+var FPRO=PV.map(function(d){return[d[0],d[1],ALLER.map(function(a){return a+" "+inf(d)}),d[3],!!d[4]]});
+var PREC=PV.filter(function(d){return d[0]!=="Falloir"}).map(function(d){return[d[0],d[1],VENIRP.map(function(a){return a+" "+de(inf(d))}),d[3],!!d[4]]});
 
-// Compound tenses: auxiliary in another tense + past participle (same participles and être/avoir as passé composé).
-var AUXT={
-  pqp:{"avoir":["avais","avais","avait","avions","aviez","avaient"],"être":["étais","étais","était","étions","étiez","étaient"]},
-  fant:{"avoir":["aurai","auras","aura","aurons","aurez","auront"],"être":["serai","seras","sera","serons","serez","seront"]},
-  cpas:{"avoir":["aurais","aurais","aurait","aurions","auriez","auraient"],"être":["serais","serais","serait","serions","seriez","seraient"]}};
-function compForms(table,aux,p){var out=[];for(var k=0;k<6;k++){var a=table[aux][k],sf=aux==="être"?SFP[k]:[""];out.push(sf.map(function(s){return a+" "+p+s}).join("/"))}return out}
-function compRows(t){return PL.map(function(x){return[x.n,x.e,compForms(AUXT[t],x.a,x.p),x.a==="être"?"etre":"avoir",!!x.imp,x.p,x.a]})}
-var PQP=compRows("pqp"),FANT=compRows("fant"),CPAS=compRows("cpas");
+// Impératif: present tu / nous / vous without the pronoun. Verbs whose tu form ends in -es (all -er verbs,
+// ouvrir, offrir, couvrir) and aller (tu vas) drop the s. Four verbs are irregular.
+var IMPV_IRR={"Être":["sois","soyons","soyez"],"Avoir":["aie","ayons","ayez"],"Savoir":["sache","sachons","sachez"],"Vouloir":["veuille","veuillons","veuillez"]};
+function impvGrp(d){if(IMPV_IRR[d[0]])return"mirr";var g=d[3];if(g==="er"||g==="yer"||g==="cer"||g==="ger")return"mer";if(g==="ir2")return"mir";if(g==="re2")return"mre";
+  return(d[0]==="Aller"||/es$/.test(d[2][1].split("/")[0]))?"mdrop":"mpres"}
+var IMPV=V.map(function(d){var f=IMPV_IRR[d[0]],tu,no,vo;
+  if(f){tu=f[0];no=f[1];vo=f[2]}else{tu=d[0]==="Aller"?"va":d[2][1].split("/").map(function(x){return x.replace(/es$/,"e")}).join("/");no=d[2][3];vo=d[2][4]}
+  return[d[0],d[1],["",tu,"",no,vo,""],impvGrp(d),false]});
+
+// Gérondif: en + nous stem + ant. Irregular: étant, ayant, sachant.
+var GER_IRR={"Être":"étant","Avoir":"ayant","Savoir":"sachant"};
+function gerGrp(d){if(GER_IRR[d[0]])return"girr";var g=d[3];if(g==="er"||g==="yer"||g==="cer"||g==="ger")return"ger1";if(g==="ir2")return"ger2";if(g==="re2")return"ger3";return"gnous"}
+var GER=V.map(function(d){return[d[0],d[1],[GER_IRR[d[0]]||nousStem(d)+"ant","","","","",""],gerGrp(d),false]});
 
 /* ---------- Shared state ---------- */
-var D={pres:V,past:PAST,fut:FUT,imp:IMP,pqp:PQP,fant:FANT,cond:COND,cpas:CPAS,subj:SUBJ};
-var TENSES=["pres","past","fut","imp","pqp","fant","cond","cpas","subj"];
-function isComp(t){return t==="past"||t==="pqp"||t==="fant"||t==="cpas"}
+var D={pres:V,past:PAST,fut:FUT,fpro:FPRO,prec:PREC,impv:IMPV,imp:IMP,cond:COND,ger:GER};
+var TENSES=["pres","past","fut","fpro","prec","impv","imp","cond","ger"];
+function isComp(t){return t==="past"}
+// which persons a tense has: impératif only tu/nous/vous, gérondif one form, impersonal verbs only il
+function persons(d,tn){tn=tn||TN;if(tn==="impv")return[1,3,4];if(tn==="ger")return[0];return d[4]?[2]:[0,1,2,3,4,5]}
+window.persons=persons;
 var SEL={};TENSES.forEach(function(t){SEL[t]=D[t].map(function(){return true})});
 var TN="pres",MODE="quick",SUB="form",set="irr";
 var REG=["er","ir2","re2","ger","cer","yer"];
@@ -424,7 +424,8 @@ var GL={special:"Special",family:"Twin / family",ir:"IR family",re:"RE family",e
   etre:"Auxiliary être (16 verbs)",avoir:"Auxiliary avoir",
   iet:"être: the only irregular stem (ét-)",inous:"Irregular in the present, regular here: nous stem + endings",ier:"-er and -yer verbs",iir:"-ir verbs (finir: finiss-)",ire:"-re verbs",icg:"-cer / -ger: ç and ge only before a (je commençais, nous commencions)",
   kstem:"Irregular stems (same as future) + ais, ais, ait, ions, iez, aient",ker:"-er verbs: infinitive + endings",kir:"-ir verbs: infinitive + endings",kre:"-re verbs: drop the e, add endings",kyer:"-yer verbs: y → i in every form",
-  sirr:"Irregular: learn these by heart",s2:"Two stems: ils stem for je/tu/il/ils, nous stem for nous/vous",s1:"Irregular in the present, one regular stem here",ser:"-er verbs (incl. -cer, -ger, -yer)",sir:"-ir verbs (finir: finiss-)",sre:"-re verbs",
+  mirr:"Irregular: sois, aie, sache, veuille",mdrop:"Drop the s in the tu form, like -er verbs (va, ouvre)",mpres:"Irregular in the present: same tu, nous, vous forms",mer:"-er verbs: tu form drops the s (parle)",mir:"-ir verbs (finis, finissons, finissez)",mre:"-re verbs (vends, vendons, vendez)",
+  girr:"Irregular: étant, ayant, sachant",gnous:"Irregular in the present, regular here: nous stem + ant",ger1:"-er verbs (incl. -cer, -ger, -yer)",ger2:"-ir verbs (finissant)",ger3:"-re verbs (vendant)",
   fstem:"Irregular stems + ai, as, a, ons, ez, ont",fer:"-er verbs: infinitive + endings",fir:"-ir verbs: infinitive + endings",fre:"-re verbs: drop the e, add endings",fyer:"-yer verbs: y → i in every form"};
 var GRT={
  pres:{irr:[["special","Special 4"],["family","Twin/family 13"],["ir","IR 7"],["re","RE 6"],["extra","Extra 2"]],reg:[["er","-er"],["ir2","-ir"],["re2","-re"],["ger","-ger"],["cer","-cer"],["yer","-yer"]]},
@@ -432,18 +433,19 @@ var GRT={
  past:{irr:[["etre","être verbs"],["avoir","avoir verbs"]],reg:[["etre","être verbs"],["avoir","avoir verbs"]]},
  imp:{irr:[["iet","être"],["inous","Irregular present"]],reg:[["ier","-er"],["iir","-ir"],["ire","-re"],["icg","-cer / -ger"]]},
  cond:{irr:[["kstem","Irregular stems"]],reg:[["ker","-er"],["kir","-ir"],["kre","-re"],["kyer","-yer"]]},
- subj:{irr:[["sirr","Irregular 10"],["s2","Two stems"],["s1","One stem"]],reg:[["ser","-er"],["sir","-ir"],["sre","-re"]]}};
-GRT.pqp=GRT.fant=GRT.cpas=GRT.past;
+ impv:{irr:[["mirr","Irregular 4"],["mdrop","Drop the s"],["mpres","Like the present"]],reg:[["mer","-er"],["mir","-ir"],["mre","-re"]]},
+ ger:{irr:[["girr","Irregular 3"],["gnous","Irregular present"]],reg:[["ger1","-er"],["ger2","-ir"],["ger3","-re"]]}};
+GRT.fpro=GRT.prec=GRT.pres;
 var HINTS={
  pres:"Present: type the conjugated form without the pronoun.",
  past:"Past (passé composé) = avoir/être + past participle. Type the form without the pronoun, e.g. ai mangé. Either gender is accepted for être verbs.",
  fut:"Future: stem + ai, as, a, ons, ez, ont. Type the form without the pronoun, e.g. parlerai.",
  imp:"Imparfait: nous stem + ais, ais, ait, ions, iez, aient. Type the form without the pronoun, e.g. venais.",
- pqp:"Plus-que-parfait = avais/étais + past participle. Type it without the pronoun, e.g. avais mangé. Either gender is accepted for être verbs.",
- fant:"Futur antérieur = aurai/serai + past participle. Type it without the pronoun, e.g. aurai fini. Either gender is accepted for être verbs.",
  cond:"Conditionnel: future stem + ais, ais, ait, ions, iez, aient. Type the form without the pronoun, e.g. viendrais.",
- cpas:"Conditionnel passé = aurais/serais + past participle. Type it without the pronoun, e.g. serais venu. Either gender is accepted for être verbs.",
- subj:"Subjonctif (after que): type the form without que and the pronoun, e.g. vienne."};
+ fpro:"Futur proche = aller + infinitive. Type it without the pronoun, e.g. vais manger.",
+ prec:"Passé récent = venir de + infinitive. Type it without the pronoun, e.g. viens de manger (d’ before a vowel: viens d’arriver).",
+ impv:"Impératif: orders for tu, nous, vous, with no pronoun. Type the form, e.g. parle, finissons, venez.",
+ ger:"Gérondif = en + nous stem + ant. Type the form, with or without en, e.g. parlant."};
 var PRES_RULES="<b>Regular endings</b><br>-er: e, es, e, ons, ez, ent<br>-ir (finir): is, is, it, issons, issez, issent<br>-re: s, s, (none), ons, ez, ent<br>-ger: keep the e before -ons (mangeons)<br>-cer: c becomes ç before -ons (commençons)<br>-yer: y becomes i before silent endings (paie, paies, paie, paient); nous/vous keep y. Both spellings are accepted for payer and essayer.";
 var PAST_RULES="<b>Passé composé</b> = avoir/être (present) + past participle.<br>être verbs (16): Devenir, Revenir, Monter, Rester, Sortir, Venir, Aller, Naître, Descendre, Entrer, Rentrer, Tomber, Retourner, Arriver, Mourir, Partir (DR MRS VANDERTRAMP), plus reflexive verbs.<br>Regular participles: -er → é, -ir → i, -re → u.<br>Agreement with être: je/tu +e (fem.), elle +e, nous/vous +s or es, ils +s, elles +es.<br>Falloir and pleuvoir are impersonal (il a fallu, il a plu).";
 var FUT_RULES="<b>Future simple</b> = stem + ai, as, a, ons, ez, ont.<br>-er and -ir verbs: infinitive + endings (parlerai, finirai).<br>-re verbs: drop the final e (vendrai).<br>-yer verbs: y becomes i (nettoierai); essayer and payer accept both spellings.<br>Irregular stems: aur-, ser-, ir-, fer-, pourr-, voudr-, devr-, saur-, viendr-, tiendr-, verr-, enverr-, courr-, mourr-, recevr-.";
@@ -455,21 +457,23 @@ function rulesText(){if(TN==="pres")return set==="irr"?"":PRES_RULES;if(TN==="pa
 function DS(){return D[TN]}
 function S(){return SEL[TN]}
 function groups(t,s){var g=GRT[t];if(s==="all")return isComp(t)?g.irr:g.reg.concat(g.irr);return g[s]}
-var REGS={pres:REG,fut:["fer","fir","fre","fyer"],cond:["ker","kir","kre","kyer"],imp:["ier","iir","ire","icg"],subj:["ser","sir","sre"]};
+var REGS={pres:REG,fpro:REG,prec:REG,fut:["fer","fir","fre","fyer"],cond:["ker","kir","kre","kyer"],imp:["ier","iir","ire","icg"],impv:["mer","mir","mre"],ger:["ger1","ger2","ger3"]};
 function regOf(tn,d){if(isComp(tn))return IRRN.indexOf(d[0])<0;return REGS[tn].indexOf(d[3])>-1}
 window.regOf=regOf;
 function isReg(i){return regOf(TN,DS()[i])}
 function visible(i){return set==="all"||(set==="reg")===isReg(i)}
 function norm(s){s=s.trim().toLowerCase().replace(/[’']/g,"'").replace(/\s+/g," ");
   if($("lenient").checked)s=s.normalize("NFD").replace(/[̀-ͯ]/g,"");return s}
-function match(inp,right){return right.split("/").some(function(r){return norm(r)===norm(inp)})}
-function queOf(pr){return(/^il/.test(pr)?"qu’":"que ")+pr}
-function pron(i,f,imp){var r=(i===0&&!imp&&/^[aeiouhéÉ]/i.test(f.split("/")[0]))?"j’":(imp?"il":P[i])+" ";return TN==="subj"?queOf(r):r}
-function plabel(i,imp){var r=imp?"il":P[i];return TN==="subj"?queOf(r):r}
+function match(inp,right){if(TN==="ger")inp=inp.replace(/^\s*en\s+/i,"");return right.split("/").some(function(r){return norm(r)===norm(inp)})}
+// label shown next to a form: the pronoun, "(tu)" for the impératif (no pronoun is said), "en" for the gérondif
+function labelFor(tn,i,imp){if(tn==="impv")return"("+P[i]+")";if(tn==="ger")return"en";return imp?"il":P[i]}
+window.labelFor=labelFor;
+function pron(i,f,imp){if(TN==="impv")return"";if(TN==="ger")return"en ";return(i===0&&!imp&&/^[aeiouhéÉ]/i.test(f.split("/")[0]))?"j’":(imp?"il":P[i])+" "}
+function plabel(i,imp){return labelFor(TN,i,imp)}
 function showAns(i,f,imp){var pr=pron(i,f,imp);return f.split("/").map(function(a){return pr+a}).join(" / ")}
 function pool(){var p=[];DS().forEach(function(d,i){if(S()[i]&&visible(i))p.push(i)});return p}
 var DECKS={},WRAP=false;
-function build(p,pairs){var a=[];p.forEach(function(vi){if(pairs&&!DS()[vi][4]){for(var k=0;k<6;k++)a.push({v:vi,p:k})}else a.push({v:vi,p:2})});return shuffle(a)}
+function build(p,pairs){var a=[];p.forEach(function(vi){var ps=persons(DS()[vi]);if(pairs)ps.forEach(function(k){a.push({v:vi,p:k})});else a.push({v:vi,p:ps.indexOf(2)>-1?2:ps[0]})});return shuffle(a)}
 function draw(key,pairs){var p=pool();WRAP=false;if(!p.length)return null;
   var sg=TN+"|"+set+"|"+p.join(",")+"|"+(pairs?1:0),d=DECKS[key];
   if(!d||d.sg!==sg){d=DECKS[key]={sg:sg,q:build(p,pairs),last:null}}
@@ -512,7 +516,7 @@ function newQuick(){var o=draw("quick",true),vi=o===null?null:o.v;answered=false
   if(vi===null){$("qv").textContent="";$("qe").textContent="";$("qp").textContent="Pick at least one verb above.";cur=null;return}
   var d=DS()[vi],pi=o.p;cur={v:vi,p:pi};if(WRAP){roundMsg("fb","Round complete: "+score+"/"+total+". All questions asked, starting a new round.");score=0;total=0;streak=0;upd()}
   $("qv").textContent=d[0];$("qe").textContent=d[1];
-  $("qp").innerHTML="<b>"+pron(pi,d[2][pi],d[4]).trim()+"</b> …";
+  $("qp").innerHTML="<b>"+(TN==="impv"||TN==="ger"?plabel(pi,d[4]):pron(pi,d[2][pi],d[4]).trim())+"</b> …";
   $("check").textContent="Check";if(document.activeElement!==a)a.focus({preventScroll:true})}
 function upd(){$("sc").textContent=score;$("tot").textContent=total;$("st").textContent=streak;$("bs").textContent=best}
 function checkQuick(){if(!cur)return;
@@ -530,7 +534,7 @@ $("ans").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDef
 function newTable(){var vi=pick("table");tv=vi;var wr=WRAP;var g=$("tg");g.innerHTML="";$("tfb").textContent="";$("tfb").className="fb";
   if(vi===null){$("tv").textContent="";$("te").textContent="Pick at least one verb above.";return}
   var d=DS()[vi];if(wr)roundMsg("tfb","All verbs done. Starting a new round.");$("tv").textContent=d[0];$("te").textContent=d[1];
-  for(var i=0;i<6;i++){if(d[4]&&i!==2)continue;var l=document.createElement("label");l.textContent=plabel(i,d[4]);l.htmlFor="t"+i;
+  for(var i=0;i<6;i++){if(persons(d).indexOf(i)<0)continue;var l=document.createElement("label");l.textContent=plabel(i,d[4]);l.htmlFor="t"+i;
     var inp=document.createElement("input");inp.type="text";inp.id="t"+i;inp.autocomplete="off";inp.autocapitalize="none";inp.spellcheck=false;
     g.appendChild(l);g.appendChild(inp)}}
 function checkTable(){if(tv===null)return;var d=DS()[tv],n=0,c=0;
@@ -599,8 +603,8 @@ var SAY=(function(){var ss=window.speechSynthesis,voice=null,primed=false;
     prime:function(){if(!ss||primed)return;primed=true;try{var u=new SpeechSynthesisUtterance(" ");u.volume=0;ss.speak(u)}catch(e){}}}})();
 window.SAY=SAY;
 var SPRON=["je","tu","il","nous","vous","ils"];
-function spoken(i,f,imp,tn){var w=f.split("/")[0],r;if(imp)r="il "+w;else if(i===0&&/^[aeiouhéèêàâîïôûœ]/i.test(w))r="j'"+w;else r=SPRON[i]+" "+w;
-  return(tn||TN)==="subj"?(/^il/.test(r)?"qu'":"que ")+r:r}
+function spoken(i,f,imp,tn){var w=f.split("/")[0];tn=tn||TN;if(tn==="impv")return w;if(tn==="ger")return"en "+w;
+  if(imp)return"il "+w;if(i===0&&/^[aeiouhéèêàâîïôûœ]/i.test(w))return"j'"+w;return SPRON[i]+" "+w}
 window.spoken=spoken;
 var L={kind:"verb",cur:null,done:false,s:0,t:0,k:0,b:0};
 function lUpd(){$("ls").textContent=L.s;$("lt").textContent=L.t;$("lk").textContent=L.k;$("lb").textContent=L.b}
@@ -609,7 +613,7 @@ function lCheckVoice(){var w=$("lwarn");
   w.hidden=SAY.french();w.textContent="No French voice was found on this device, so the accent may sound wrong. On Android: Settings → Text-to-speech → install French. On iPhone: Settings → Accessibility → Spoken Content → Voices → French."}
 function setLK(k){L.kind=k;["Verb","Dict","Conj"].forEach(function(x){$("lk"+x).className=(x.toLowerCase()===k?"on":"")});lNew()}
 function lText(){var c=L.cur;if(!c)return"";var d=DS()[c.v],f=d[2][c.p];
-  if(L.kind==="conj"){var pr=d[4]?"il":SPRON[c.p];return d[0].toLowerCase()+"… "+(TN==="subj"?(/^il/.test(pr)?"qu'":"que ")+pr:pr)}
+  if(L.kind==="conj")return d[0].toLowerCase()+"… "+(TN==="ger"?"en":TN==="impv"?SPRON[c.p]:d[4]?"il":SPRON[c.p]);
   return spoken(c.p,f,d[4])}
 function lPlay(slow){SAY.prime();if(L.cur)SAY.say(lText(),slow);var a=$("la");if(!a.hidden&&!L.done)a.focus({preventScroll:true})}
 function lNew(quiet){var o=draw("listen-"+L.kind,true),a=$("la"),m=$("lm");L.done=false;
@@ -635,7 +639,7 @@ function lPick(n,b){if(L.done||!L.cur)return;var d=DS()[L.cur.v],ok=n===d[0],bs=
 function lCheck(){if(!L.cur)return;if(L.done){lNew();return}var a=$("la"),v=a.value.trim();if(!v)return;
   var c=L.cur,d=DS()[c.v],right=d[2][c.p];
   // accept the form with or without its pronoun (je / j' / il / elle ...)
-  var bare=v.replace(/^(que\s+|qu['’]\s*)/i,"").replace(/^(ils|elles|je|tu|il|elle|on|nous|vous)\s+|^j['’]\s*/i,"");
+  var bare=v.replace(/^(en\s+)/i,"").replace(/^(ils|elles|je|tu|il|elle|on|nous|vous)\s+|^j['’]\s*/i,"");
   var ok=match(v,right)||match(bare,right);
   a.className=ok?"ok":"bad";lReveal(ok,ok?"Correct!":"Not quite. The answer is:")}
 function lSkip(){if(!L.cur)return;if(!L.done){L.t++;L.k=0;lUpd()}lNew()}
@@ -674,43 +678,46 @@ var TRICK={
   form:"Take the <b>nous</b> form of the present, drop <b>-ons</b>, add <b>ais, ais, ait, ions, iez, aient</b>. nous venons → ven- → je venais.",
   irr:"<b>Only être</b> is irregular: ét- (j'étais, nous étions). Spelling: -cer and -ger keep ç / ge only before a (je commençais, je mangeais) but not before i (nous commencions, nous mangions).",
   mem:"<b>NOUS is the key to the past:</b> every verb you already know in the nous form gives you its imparfait, even the irregular ones (nous buvons → je buvais, nous faisons → je faisais). ais, ais, ait, aient all <b>sound the same</b> (è). <b>Photo vs video:</b> passé composé is a photo (one finished event), imparfait is a video (what was going on)."},
- pqp:{name:"Plus-que-parfait",
-  use:"Had done: something that happened before another past event. "+ex("J'avais déjà mangé quand il est arrivé.","I had already eaten when he arrived."),
-  form:"avoir or être in the <b>imparfait</b> (avais / étais) + past participle. Same auxiliary, participles and agreement as the passé composé.",
-  irr:"Nothing new to learn: the irregular participles are the same as in the passé composé (see the Memory map tab).",
-  mem:"<b>Push the auxiliary one step back:</b> j'<b>ai</b> mangé → j'<b>avais</b> mangé, je <b>suis</b> venu → j'<b>étais</b> venu. <b>Had = avais / étais.</b> 'Plus-que-parfait' means 'more than past': it's further back in time."},
- fant:{name:"Futur antérieur",
-  use:"Will have done: finished before a moment in the future. "+ex("Quand tu arriveras, j'aurai fini.","When you arrive, I will have finished."),
-  form:"avoir or être in the <b>futur simple</b> (aurai / serai) + past participle.",
-  irr:"Only aurai and serai to know; the participles are the same as in the passé composé.",
-  mem:"<b>Will have = aurai / serai.</b> Take the passé composé and put the auxiliary in the future: j'<b>ai</b> fini → j'<b>aurai</b> fini, elle <b>est</b> partie → elle <b>sera</b> partie."},
+ fpro:{name:"Futur proche",
+  use:"What you are going to do, soon or planned. "+ex("Je vais manger.","I am going to eat.")+" · "+ex("Il va pleuvoir.","It is going to rain."),
+  form:"<b>aller</b> in the present (vais, vas, va, allons, allez, vont) + <b>infinitive</b>.",
+  irr:"Nothing new: only aller changes, and you already know it. The second verb always stays in the infinitive.",
+  mem:"<b>Exactly like English \"I'm going to…\"</b>: je <b>vais</b> = I'm going. To make it negative, put ne…pas around aller: je <b>ne vais pas</b> manger."},
+ prec:{name:"Passé récent",
+  use:"Something that has just happened. "+ex("Je viens de manger.","I have just eaten.")+" · "+ex("Elle vient d'arriver.","She has just arrived."),
+  form:"<b>venir</b> in the present (viens, viens, vient, venons, venez, viennent) + <b>de</b> + <b>infinitive</b>. de becomes <b>d’</b> before a vowel or a silent h: je viens d’arriver.",
+  irr:"Nothing new: only venir changes. The second verb always stays in the infinitive.",
+  mem:"<b>Venir = to come</b>: you have just come <i>from</i> doing it. <b>Futur proche goes forward with aller</b> (going to), <b>passé récent comes back with venir</b> (have just)."},
+ impv:{name:"Impératif",
+  use:"Orders, advice and instructions. "+ex("Écoute !","Listen!")+" · "+ex("Finissons !","Let's finish!")+" · "+ex("Venez ici !","Come here!"),
+  form:"Take the present <b>tu, nous, vous</b> forms and <b>drop the pronoun</b>. -er verbs (and aller, ouvrir, offrir, couvrir) <b>drop the s</b> of the tu form: tu parles → Parle ! tu vas → Va !",
+  irr:"être (sois, soyons, soyez), avoir (aie, ayons, ayez), savoir (sache, sachons, sachez), vouloir (veuille, veuillons, veuillez).",
+  mem:"<b>Only 3 people get orders: tu, nous, vous.</b> You can't give an order to je or il. <b>-er verbs lose their s</b> in the tu order: parles → Parle ! (The s comes back before y and en: Vas-y !) The 4 irregular verbs are <b>Be, Have, Know, Want</b>: sois, aie, sache, veuille."},
  cond:{name:"Conditionnel présent",
   use:"Would, polite requests, and the result of a si clause. "+ex("Je voudrais un café.","I would like a coffee.")+" · "+ex("Si j'avais le temps, je viendrais.","If I had time, I would come."),
   form:"<b>Future stem + imparfait endings</b>: ais, ais, ait, ions, iez, aient. parler → je parlerais.",
   irr:"The same stems as the future: serais, aurais, irais, ferais, pourrais, voudrais, devrais, saurais, viendrais, verrais…",
   mem:"<b>Future head + imparfait tail = would.</b> If you know <i>je parlerai</i> (will) and <i>je parlais</i> (was), you know <i>je parlerais</i> (would). <b>Si + imparfait → conditionnel</b>: never put the conditionnel right after si."},
- cpas:{name:"Conditionnel passé",
-  use:"Would have done, often a regret. "+ex("J'aurais aimé venir.","I would have liked to come.")+" · "+ex("Si j'avais su, je serais venu.","If I had known, I would have come."),
-  form:"avoir or être in the <b>conditionnel</b> (aurais / serais) + past participle.",
-  irr:"Only aurais and serais to know; the participles are the same as in the passé composé.",
-  mem:"<b>Would have = aurais / serais.</b> The regret sentence: <i>Si</i> + <b>plus-que-parfait</b>, then <b>conditionnel passé</b>. Si j'<b>avais</b> su, je <b>serais</b> venu."},
- subj:{name:"Subjonctif présent",
-  use:"After <b>que</b> when you want, need, feel or doubt something. "+ex("Il faut que je parte.","I have to leave.")+" · "+ex("Je veux que tu viennes.","I want you to come."),
-  form:"<b>je, tu, il, ils:</b> ils form of the present − ent + <b>e, es, e, ent</b> (ils viennent → que je vienne). <b>nous, vous:</b> nous stem + <b>ions, iez</b>, the same as the imparfait (que nous venions).",
-  irr:"Learn these by heart: être (sois, soyons), avoir (aie, ayons), aller (aille, allions), faire (fasse), pouvoir (puisse), savoir (sache), vouloir (veuille, voulions), valoir (vaille), falloir (qu'il faille), pleuvoir (qu'il pleuve).",
-  mem:"<b>ILS gives the stem, NOUS gives nous/vous.</b> Triggers = <b>WEIRDO</b>: <b>W</b>ishes (je veux que), <b>E</b>motions (je suis content que), <b>I</b>mpersonal (il faut que), <b>R</b>ecommendations (je conseille que), <b>D</b>oubt (je doute que), <b>O</b>rders (j'exige que). It always comes after <b>que</b>."}};
+ ger:{name:"Gérondif",
+  use:"Two things at the same time, or how something is done (by …ing). "+ex("Il mange en regardant la télé.","He eats while watching TV.")+" · "+ex("On apprend en pratiquant.","You learn by practising."),
+  form:"<b>en</b> + <b>nous</b> form of the present − ons + <b>ant</b>. nous parlons → en parlant, nous finissons → en finissant.",
+  irr:"Only three: être → en <b>étant</b>, avoir → en <b>ayant</b>, savoir → en <b>sachant</b>.",
+  mem:"<b>-ant = English -ing</b>: en parlant = while speaking. It uses the <b>same nous trick as the imparfait</b>: nous stem + ant instead of + ais. Both actions are done by the <b>same person</b>."}};
 Object.keys(TRICK).forEach(function(k){var t=TRICK[k];t.rules="<b>"+t.name+"</b><br><b>Form:</b> "+t.form+"<br><b>Irregular:</b> "+t.irr+"<br><b>Memory trick:</b> "+t.mem});
 function renderTrick(){var t=TRICK[TN];$("tsum").textContent="💡 Rules and memory trick: "+t.name;
   $("tbody").innerHTML="<h4>When to use it</h4><p>"+t.use+"</p><h4>How to form it</h4><p>"+t.form+"</p><h4>Irregular verbs</h4><p>"+t.irr+"</p><h4>Memory trick</h4><p class='mem'>"+t.mem+"</p>"}
 
 /* ---------- Cheat sheet ---------- */
-function auxTable(){if(!AUXT[TN])return"";var h="<b>The auxiliary in this tense</b> (tap to hear)<div class='wrap'><table><tr><th></th>";
-  P.forEach(function(p){h+="<th>"+p+"</th>"});h+="</tr>";
-  ["avoir","être"].forEach(function(a){h+="<tr><td><b>"+a+"</b></td>";AUXT[TN][a].forEach(function(f,k){h+="<td>"+sp(spoken(k,f,false),f)+"</td>"});h+="</tr>"});
-  return h+"</table></div>"}
+// futur proche and passé récent: show the one verb that changes
+var HELP={fpro:["aller",ALLER,""],prec:["venir",VENIRP," de"]};
+function auxTable(){var x=HELP[TN];if(!x)return"";var h="<b>Only "+x[0]+" changes</b> (tap to hear)<div class='wrap'><table><tr>";
+  P.forEach(function(p){h+="<th>"+p+"</th>"});h+="</tr><tr>";
+  x[1].forEach(function(f,k){h+="<td>"+sp(spoken(k,f,false,"pres"),f+x[2])+"</td>"});
+  return h+"</tr></table></div>"}
 function renderRef(){var L=DS(),past=isComp(TN),allG=(TN==="fut"||TN==="cond"),h="";
   if(past)h="<tr><th>Verb</th><th>Participle</th><th>Auxiliary</th></tr>";
-  else{h="<tr><th>Verb</th>";P.forEach(function(p,k){h+="<th>"+plabel(k,false)+"</th>"});h+="</tr>"}
+  var cols=TN==="impv"?[1,3,4]:TN==="ger"?[0]:[0,1,2,3,4,5];
+  if(!past){h="<tr><th>Verb</th>";cols.forEach(function(k){h+="<th>"+plabel(k,false)+"</th>"});h+="</tr>"}
   (allG?groups(TN,"all"):groups(TN,set)).forEach(function(gr){var g=gr[0],rows="",ord=L.map(function(d,i){return i});
     if(past&&g==="etre"){var EO=["Devenir","Revenir","Monter","Rester","Sortir","Venir","Aller","Naître","Descendre","Entrer","Rentrer","Tomber","Retourner","Arriver","Mourir","Partir"];
       ord=ord.filter(function(i){return EO.indexOf(L[i][0])>-1}).sort(function(a,b){return EO.indexOf(L[a][0])-EO.indexOf(L[b][0])})}
@@ -720,9 +727,9 @@ function renderRef(){var L=DS(),past=isComp(TN),allG=(TN==="fut"||TN==="cond"),h
       var extra=(g==="fstem"||g==="kstem")?" · stem "+d[2][0].split("/")[0].replace(/ais?$/,"")+"-":(TN==="imp"&&!d[4])?" · stem "+d[5]+"-":"";
       rows+="<tr><td><b>"+sp(d[0].toLowerCase(),d[0])+"</b><br><small>"+d[1]+extra+"</small></td>";
       if(past)rows+="<td>"+sp(d[5]+", "+spoken(0,d[2][0],d[4]),d[5])+"</td><td>"+sp(d[6])+"</td>";
-      else d[2].forEach(function(f,k){rows+="<td>"+(d[4]&&k!==2?"–":sp(f.split("/").map(function(a){return spoken(k,a,d[4])}).join(", "),f.split("/").join(" / ")))+"</td>"});
+      else cols.forEach(function(k){var f=d[2][k];rows+="<td>"+(d[4]&&k!==2?"–":sp(f.split("/").map(function(a){return spoken(k,a,d[4])}).join(", "),f.split("/").join(" / ")))+"</td>"});
       rows+="</tr>"});
-    if(rows)h+='<tr><td class="gh" colspan="'+(past?3:7)+'">'+GL[g]+"</td></tr>"+rows});
+    if(rows)h+='<tr><td class="gh" colspan="'+(past?3:cols.length+1)+'">'+GL[g]+"</td></tr>"+rows});
   $("rt").innerHTML=h;$("rpre").innerHTML=(TN==="fut"?FUT_REG:auxTable());$("rules").innerHTML=(TN==="fut"?FUT_IRR:rulesText())}
 
 /* ---------- Past memory map (order from the handwritten notes; <mark> = underlined part) ---------- */
@@ -837,17 +844,17 @@ function fv(s){return s.split("/")[0]}
 function gReg(tn,d){return window.regOf(tn,d)}
 function key(s){return s.toLowerCase().split(" ").slice(0,2).join(" ")}
 
-function qForm(d,all,R,tn){var pi=d[4]?2:Math.floor(R()*6),ans=fv(d[2][pi]),dist=[];
+function qForm(d,all,R,tn){var ps=window.persons(d,tn),pi=ps[Math.floor(R()*ps.length)],ans=fv(d[2][pi]),dist=[];
   shuf(d[2].map(fv),R).forEach(function(t){if(t&&t!==ans&&dist.indexOf(t)<0&&dist.length<3)dist.push(t)});
   if(dist.length<3)shuf(all.slice(),R).forEach(function(o){var t=fv(o[2][pi]);if(t&&o!==d&&t!==ans&&dist.indexOf(t)<0&&dist.length<3)dist.push(t)});
   var opts=shuf([ans].concat(dist),R);
-  var pr=d[4]?"il":GP[pi];if(tn==="subj")pr=(/^il/.test(pr)?"qu’":"que ")+pr;
+  var pr=window.labelFor(tn,pi,d[4]);
   return{t:"form",verb:d[0],eng:d[1],pron:pr,opts:opts,ans:opts.indexOf(ans)}}
 function qMean(d,all,R){var ans=d[1],ks=[key(ans)],dist=[];
   shuf(all.slice(),R).forEach(function(o){var k=key(o[1]);if(dist.length<3&&ks.indexOf(k)<0){ks.push(k);dist.push(o[1])}});
   var opts=shuf([ans].concat(dist),R);
   return{t:"mean",verb:d[0],opts:opts,ans:opts.indexOf(ans)}}
-function qListen(d,all,R,tn){var pi=d[4]?2:Math.floor(R()*6),ans=d[0],dist=[];
+function qListen(d,all,R,tn){var ps=window.persons(d,tn),pi=ps[Math.floor(R()*ps.length)],ans=d[0],dist=[];
   shuf(all.slice(),R).forEach(function(o){if(dist.length<3&&o[0]!==ans&&dist.indexOf(o[0])<0)dist.push(o[0])});
   var opts=shuf([ans].concat(dist),R);
   return{t:"listen",verb:d[0],eng:d[1],say:window.spoken(pi,d[2][pi],d[4],tn),opts:opts,ans:opts.indexOf(ans)}}

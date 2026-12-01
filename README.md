@@ -35,13 +35,13 @@ Nine tenses, each with regular and irregular verb groups, a cheat sheet, and a *
 | Présent | I speak | endings by verb group |
 | Passé composé | I spoke | avoir/être (present) + participle |
 | Futur simple | I will speak | infinitive/stem + ai, as, a, ons, ez, ont |
+| Futur proche | I am going to speak | aller (present) + infinitive |
+| Passé récent | I have just spoken | venir (present) + de/d' + infinitive |
+| Impératif | Speak! | present tu/nous/vous without the pronoun; -er verbs drop the s (parle); sois, aie, sache, veuille |
 | Imparfait | I was speaking / used to | nous stem + ais, ais, ait, ions, iez, aient (only être is irregular: ét-) |
-| Plus-que-parfait | I had spoken | avais/étais + participle |
-| Futur antérieur | I will have spoken | aurai/serai + participle |
 | Conditionnel présent | I would speak | future stem + imparfait endings |
-| Conditionnel passé | I would have spoken | aurais/serais + participle |
-| Subjonctif présent | (that) I speak | ils stem + e, es, e, ent; nous stem + ions, iez; 10 irregular verbs |
+| Gérondif | while speaking | en + nous stem + ant (étant, ayant, sachant) |
 
-The six newer tenses are generated from the present, past and future data using these rules plus explicit tables
-for the true irregulars. The browser tests check them against known correct conjugations.
+The newer tenses are generated from the present and future data with these rules plus explicit tables for the
+irregular verbs. The browser tests check them against known correct conjugations.
 All tenses work in every practice mode, in Listening, and in Play with friends.
