@@ -25,3 +25,23 @@ Works for present, past and future, with the same verb filters as the other mode
 In Play with friends, the host can choose **🎧 Listening** or **Mixed with listening** questions.
 **Tap to hear:** in the Cheat sheet and the past-tense Memory map, tap any verb, conjugated form or participle to hear it ("venons" plays "nous venons").
 Speech uses the browser's built-in French voice (no audio files). If a device has no French voice, the page says how to install one.
+
+## Tenses
+Nine tenses, each with regular and irregular verb groups, a cheat sheet, and a **💡 Rules and memory trick** box
+(when to use it, how to form it, the irregular verbs, and a memory trick):
+
+| Tense | Meaning | How it is built |
+|---|---|---|
+| Présent | I speak | endings by verb group |
+| Passé composé | I spoke | avoir/être (present) + participle |
+| Futur simple | I will speak | infinitive/stem + ai, as, a, ons, ez, ont |
+| Imparfait | I was speaking / used to | nous stem + ais, ais, ait, ions, iez, aient (only être is irregular: ét-) |
+| Plus-que-parfait | I had spoken | avais/étais + participle |
+| Futur antérieur | I will have spoken | aurai/serai + participle |
+| Conditionnel présent | I would speak | future stem + imparfait endings |
+| Conditionnel passé | I would have spoken | aurais/serais + participle |
+| Subjonctif présent | (that) I speak | ils stem + e, es, e, ent; nous stem + ions, iez; 10 irregular verbs |
+
+The six newer tenses are generated from the present, past and future data using these rules plus explicit tables
+for the true irregulars. The browser tests check them against known correct conjugations.
+All tenses work in every practice mode, in Listening, and in Play with friends.

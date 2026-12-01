@@ -115,6 +115,45 @@ const mockSpeech = () => {
     ok((await tap("#map .say", /^allées$/)) === "nous sommes allées", "memory map: agreement example plays");
     ok((await tap("#map .pp .say", /^parler → parlé$/)) === "parler, parlé", "memory map: regular example plays");
 
+    // ---- six more tenses ----
+    const EXP = {
+      imp: { Être: "étais étais était étions étiez étaient", Venir: "venais venais venait venions veniez venaient", Boire: "buvais buvais buvait buvions buviez buvaient",
+        Commencer: "commençais commençais commençait commencions commenciez commençaient", Manger: "mangeais mangeais mangeait mangions mangiez mangeaient",
+        Finir: "finissais finissais finissait finissions finissiez finissaient", Pleuvoir: "- - pleuvait - - -" },
+      cond: { Être: "serais serais serait serions seriez seraient", Aller: "irais irais irait irions iriez iraient", Venir: "viendrais viendrais viendrait viendrions viendriez viendraient",
+        Vendre: "vendrais vendrais vendrait vendrions vendriez vendraient", Nettoyer: "nettoierais nettoierais nettoierait nettoierions nettoieriez nettoieraient", Falloir: "- - faudrait - - -" },
+      subj: { Être: "sois sois soit soyons soyez soient", Avoir: "aie aies ait ayons ayez aient", Aller: "aille ailles aille allions alliez aillent", Faire: "fasse fasses fasse fassions fassiez fassent",
+        Vouloir: "veuille veuilles veuille voulions vouliez veuillent", Venir: "vienne viennes vienne venions veniez viennent", Boire: "boive boives boive buvions buviez boivent",
+        Recevoir: "reçoive reçoives reçoive recevions receviez reçoivent", Voir: "voie voies voie voyions voyiez voient", Commencer: "commence commences commence commencions commenciez commencent",
+        Mourir: "meure meures meure mourions mouriez meurent", Pleuvoir: "- - pleuve - - -" },
+      pqp: { Manger: "avais mangé|avais mangé|avait mangé|avions mangé|aviez mangé|avaient mangé", Aller: "étais allé|étais allé|était allé|étions allés|étiez allé|étaient allés" },
+      fant: { Finir: "aurai fini|auras fini|aura fini|aurons fini|aurez fini|auront fini", Venir: "serai venu|seras venu|sera venu|serons venus|serez venu|seront venus" },
+      cpas: { Voir: "aurais vu|aurais vu|aurait vu|aurions vu|auriez vu|auraient vu", Partir: "serais parti|serais parti|serait parti|serions partis|seriez parti|seraient partis" } };
+    const wrong = await p.evaluate((EXP) => { const out = [];
+      for (const t in EXP) for (const v in EXP[t]) { const row = D[t].find((r) => r[0] === v); if (!row) { out.push(t + " " + v + " missing"); continue; }
+        const e = EXP[t][v].includes("|") ? EXP[t][v].split("|") : EXP[t][v].split(" ");
+        e.forEach((f, k) => { if (f !== "-" && !row[2][k].split("/").includes(f)) out.push(t + " " + v + " " + k + ": " + row[2][k] + " ≠ " + f); }); }
+      return out; }, EXP);
+    ok(wrong.length === 0, "new tenses conjugate correctly" + (wrong.length ? ": " + wrong.join("; ") : ""));
+    for (const t of ["Imp", "Pqp", "Fant", "Cond", "Cpas", "Subj"]) {
+      await p.click("#n" + t);
+      for (const m of ["#tQuick", "#tTable", "#tFr2en", "#tEn2fr", "#tListen", "#tRef", "#tMap"]) if (await p.isVisible(m)) await p.click(m);
+    }
+    ok(errors.length === 0, "every new tense opens in every mode without errors");
+    await p.click("#nSubj");
+    ok(/WEIRDO/.test(await p.textContent("#tbody")) && /Subjonctif/.test(await p.textContent("#tsum")), "subjonctif shows its rules and memory trick");
+    await p.click("#nImp");
+    ok(/NOUS is the key/.test(await p.textContent("#tbody")), "imparfait shows its memory trick");
+    await p.click("#nSubj"); await p.click("#tRef"); await p.click("#sAll");
+    ok((await tap("#rt .say", /^venions$/)) === "que nous venions", "subjonctif cheat sheet says 'que nous venions'");
+    ok((await tap("#rt .say", /^aie$/)) === "que j'aie", "subjonctif cheat sheet elides 'que j'aie'");
+    await p.click("#tListen"); await p.click("#lkConj"); await p.waitForTimeout(300);
+    await p.evaluate(() => { L.cur = { v: DS().findIndex((d) => d[0] === "Venir"), p: 3 }; L.done = false; $("la").readOnly = false; lPlay(false); });
+    ok((await lastSaid(p)) === "venir… que nous", "Teacher asks in the subjonctif says 'venir… que nous'");
+    await p.fill("#la", "que nous venions"); await p.press("#la", "Enter");
+    ok(/Correct/.test(await p.textContent("#lfb")), "subjonctif answer is accepted with 'que nous'");
+    ok(await p.evaluate(() => window.spoken(5, "viennent", false, "subj")) === "qu'ils viennent", "group listening says 'qu'ils viennent' in the subjonctif");
+
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {
     console.log("FAIL " + e.message); failed++;
