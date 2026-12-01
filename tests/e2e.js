@@ -115,6 +115,41 @@ const mockSpeech = () => {
     ok((await tap("#map .say", /^allées$/)) === "nous sommes allées", "memory map: agreement example plays");
     ok((await tap("#map .pp .say", /^parler → parlé$/)) === "parler, parlé", "memory map: regular example plays");
 
+    // ---- the extra tenses: futur proche, passé récent, impératif, imparfait, conditionnel, gérondif ----
+    const EXP = {
+      fpro: { Manger: "vais manger|vas manger|va manger|allons manger|allez manger|vont manger", Pleuvoir: "-|-|va pleuvoir|-|-|-" },
+      prec: { Manger: "viens de manger|viens de manger|vient de manger|venons de manger|venez de manger|viennent de manger", Aimer: "viens d’aimer|-|-|-|-|viennent d’aimer" },
+      impv: { Parler: "-|parle|-|parlons|parlez|-", Aller: "-|va|-|allons|allez|-", Être: "-|sois|-|soyons|soyez|-", Avoir: "-|aie|-|ayons|ayez|-",
+        Savoir: "-|sache|-|sachons|sachez|-", Vouloir: "-|veuille|-|veuillons|veuillez|-", Faire: "-|fais|-|faisons|faites|-", Ouvrir: "-|ouvre|-|ouvrons|ouvrez|-",
+        Finir: "-|finis|-|finissons|finissez|-", Commencer: "-|commence|-|commençons|commencez|-" },
+      imp: { Être: "étais|étais|était|étions|étiez|étaient", Venir: "venais|venais|venait|venions|veniez|venaient", Boire: "buvais|-|-|buvions|-|buvaient",
+        Commencer: "commençais|-|-|commencions|commenciez|commençaient", Manger: "mangeais|-|-|mangions|mangiez|-", Pleuvoir: "-|-|pleuvait|-|-|-" },
+      cond: { Être: "serais|serais|serait|serions|seriez|seraient", Aller: "irais|-|irait|-|-|iraient", Venir: "viendrais|-|-|viendrions|-|-",
+        Vendre: "vendrais|-|-|-|-|vendraient", Nettoyer: "nettoierais|-|-|-|-|-", Falloir: "-|-|faudrait|-|-|-" },
+      ger: { Parler: "parlant", Être: "étant", Avoir: "ayant", Savoir: "sachant", Faire: "faisant", Finir: "finissant", Commencer: "commençant", Manger: "mangeant", Boire: "buvant" } };
+    const wrong = await p.evaluate((EXP) => { const out = [];
+      for (const t in EXP) for (const v in EXP[t]) { const row = D[t].find((r) => r[0] === v); if (!row) { out.push(t + " " + v + " missing"); continue; }
+        EXP[t][v].split("|").forEach((f, k) => { if (f !== "-" && !row[2][k].split("/").includes(f)) out.push(t + " " + v + " " + k + ": " + row[2][k] + " ≠ " + f); }); }
+      return out; }, EXP);
+    ok(wrong.length === 0, "extra tenses conjugate correctly" + (wrong.length ? ": " + wrong.join("; ") : ""));
+    ok((await p.evaluate(() => TENSES.join(","))) === "pres,past,fut,fpro,prec,impv,imp,cond,ger", "the 9 tenses are present, in order");
+    for (const t of ["Fpro", "Prec", "Impv", "Imp", "Cond", "Ger"]) {
+      await p.click("#n" + t);
+      ok(/Memory trick/.test(await p.textContent("#tbody")), t + ": shows rules and a memory trick");
+      for (const m of ["#tQuick", "#tTable", "#tFr2en", "#tEn2fr", "#tListen", "#tRef", "#tMap"]) if (await p.isVisible(m)) await p.click(m);
+    }
+    ok(errors.length === 0, "every tense opens in every mode without errors");
+    await p.click("#nImpv"); await p.click("#tRef"); await p.click("#sAll");
+    ok((await p.locator("#rt tr").first().textContent()).replace(/\s+/g, "") === "Verb(tu)(nous)(vous)", "impératif cheat sheet has only tu, nous, vous");
+    ok((await tap("#rt .say", /^parle$/)) === "parle", "impératif is spoken without a pronoun");
+    await p.click("#nGer"); await p.click("#tQuick");
+    const gv = await p.evaluate(() => DS()[cur.v][2][0]);
+    await p.fill("#ans", "en " + gv); await p.press("#ans", "Enter");
+    ok(/Correct/.test(await p.textContent("#fb")), "gérondif accepts the answer with 'en' (" + gv + ")");
+    await p.click("#nPrec"); await p.click("#tRef");
+    ok(/Only venir changes/.test(await p.textContent("#rpre")), "passé récent cheat sheet shows the venir table");
+    ok(await p.evaluate(() => window.spoken(1, "parle", false, "impv")) === "parle" && await p.evaluate(() => window.spoken(0, "parlant", false, "ger")) === "en parlant", "group listening speaks impératif and gérondif correctly");
+
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {
     console.log("FAIL " + e.message); failed++;
