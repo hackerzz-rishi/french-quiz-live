@@ -46,11 +46,16 @@ const mockSpeech = () => {
       await amy.waitForFunction(() => /not a valid|No game found/.test(document.getElementById("gMsg").textContent));
       ok(await amy.isVisible("#gJoin"), "wrong code '" + bad + "' is refused");
     }
-    await amy.fill("#gCode", code.toLowerCase()); await amy.click("#gJoinBtn");
+    await amy.fill("#gCode", code.toLowerCase());
+    // record every time the host controls are shown or hidden on Amy's screen, to catch a brief flash
+    await amy.evaluate(() => { window.__cfgShown = false; new MutationObserver(() => { if (!document.getElementById("gCfg").hidden) window.__cfgShown = true; }).observe(document.getElementById("gCfg"), { attributes: true }); });
+    await amy.click("#gJoinBtn");
     await amy.waitForSelector("#gLobby:not([hidden])");
     await host.waitForFunction(() => !document.getElementById("gStart").disabled);
     ok(/2 players/.test(await host.textContent("#gStart")), "start unlocks when a friend joins");
+    await amy.waitForFunction(() => document.getElementById("gPlayers").children.length === 2);
     ok(await amy.isHidden("#gCfg"), "only the host can start");
+    ok(!(await amy.evaluate(() => window.__cfgShown)), "a friend never sees the host controls, even briefly while joining");
 
     // ---- full game with timer ----
     await host.selectOption("#cQt", "10");
