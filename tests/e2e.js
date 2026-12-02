@@ -84,6 +84,28 @@ const mockSpeech = () => {
     await amy.locator("#gOpts button").nth(ans).click();
     ok(/You heard/.test(await amy.textContent("#gEng")), "after answering, the spoken form is shown");
 
+    // ---- several tenses in one game ----
+    await host.waitForFunction(() => window.__gs.screen === "play");
+    await host.evaluate(() => { document.getElementById("gLeave").click(); });
+    await host.waitForSelector("#gJoin:not([hidden])");
+    await host.click("#gCreateBtn"); await host.waitForSelector("#gLobby:not([hidden])");
+    const code2 = (await host.textContent("#gRoomCode")).trim();
+    await amy.evaluate(() => { document.getElementById("gLeave").click(); }).catch(() => {});
+    await amy.waitForSelector("#gJoin:not([hidden])");
+    await amy.fill("#gCode", code2); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
+    await host.waitForFunction(() => !document.getElementById("gStart").disabled);
+    await host.click("#cTnOne");
+    for (const t of ["Imparfait", "Impératif", "Passé composé"]) await host.locator("#cTns button", { hasText: new RegExp("^" + t + "$") }).click();
+    ok((await host.locator("#cTns button.on").allTextContents()).join(",") === "Présent,Passé composé,Impératif,Imparfait", "host can pick several tenses");
+    await host.selectOption("#cKind", "form"); await host.selectOption("#cN", "20"); await host.click("#gStart");
+    for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
+    const hq = await host.evaluate(() => window.__gs.qs.map((q) => q.tn + ":" + q.verb + ":" + q.opts[q.ans]));
+    const aq = await amy.evaluate(() => window.__gs.qs.map((q) => q.tn + ":" + q.verb + ":" + q.opts[q.ans]));
+    const used = new Set(hq.map((x) => x.split(":")[0]));
+    ok(JSON.stringify(hq) === JSON.stringify(aq), "both players get the same mixed-tense questions");
+    ok(used.size === 4 && [...used].every((t) => ["pres", "past", "impv", "imp"].includes(t)), "questions come from all the picked tenses and only those (" + [...used].join(", ") + ")");
+    ok((await amy.textContent("#gTense")).length > 0 && !(await amy.isHidden("#gTense")), "each question shows its tense (" + (await amy.textContent("#gTense")) + ")");
+
     // ---- listening practice ----
     const p = await newPage("practice");
     await p.click("#tListen"); await p.waitForTimeout(500);
