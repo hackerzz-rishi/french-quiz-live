@@ -56,6 +56,8 @@ input.bad{border-color:var(--bad);background:var(--badbg)}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .chips button{padding:6px 10px;font-size:.9rem}
 .chips button.on{background:var(--accent);color:#fff}
+.lbl{display:block;font-size:.92rem;margin-bottom:2px}
+.ttag{display:inline-block;font-size:.78rem;font-weight:700;color:var(--accent);border:1px solid var(--accent);border-radius:999px;padding:1px 10px;margin:0 0 4px}
 .opts{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.9rem;margin-top:12px}
 table{width:100%;border-collapse:collapse;font-size:.95rem}
 th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
@@ -250,7 +252,8 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
     <p class="hint" id="gDiag"></p>
     <div class="banner" id="gSpec" hidden>A game is in progress. You will join the next one.</div>
     <div id="gCfg" hidden>
-      <div class="fld"><label for="cTn">Tense</label><select id="cTn"><option value="pres">Present</option><option value="past">Past (passé composé)</option><option value="fut">Future (futur simple)</option><option value="fpro">Futur proche</option><option value="prec">Passé récent</option><option value="impv">Impératif</option><option value="imp">Imparfait</option><option value="cond">Conditionnel présent</option><option value="ger">Gérondif</option></select></div>
+      <div class="fld"><span class="lbl" id="cTnL">Tenses (pick one or more)</span><div class="chips" id="cTns" role="group" aria-labelledby="cTnL"></div>
+        <div class="chips"><button type="button" id="cTnAll">All tenses</button><button type="button" id="cTnOne">Present only</button></div></div>
       <div class="fld"><label for="cSet">Verbs</label><select id="cSet"><option value="all">Regular and irregular</option><option value="irr">Irregular only</option><option value="reg">Regular only</option></select></div>
       <div class="fld"><label for="cKind">Questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option><option value="listen">🎧 Listening (hear it, pick the verb)</option><option value="mixall">Mixed with listening</option></select></div>
       <div class="fld"><label for="cN">Number of questions</label><select id="cN"><option>10</option><option>15</option><option>20</option></select></div>
@@ -264,6 +267,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
   <div id="gQ" class="card" hidden>
     <div class="stats"><span id="gProg"></span><span>⏱ <span class="timer" id="gTime"></span></span><span>Score <b id="gScore">0</b></span><button class="snd" type="button" aria-label="Sound on or off"></button></div>
     <div class="bar" id="gBar"><i id="gBarI"></i></div>
+    <span class="ttag" id="gTense" hidden></span>
     <p class="verb sm" id="gVerb"></p>
     <p class="eng" id="gEng"></p>
     <p class="q" id="gAsk"></p>
@@ -954,12 +958,15 @@ function qListen(d,all,R,tn){var ps=window.persons(d,tn),pi=ps[Math.floor(R()*ps
   shuf(all.slice(),R).forEach(function(o){if(dist.length<3&&o[0]!==ans&&dist.indexOf(o[0])<0)dist.push(o[0])});
   var opts=shuf([ans].concat(dist),R);
   return{t:"listen",verb:d[0],eng:d[1],say:window.spoken(pi,d[2][pi],d[4],tn),opts:opts,ans:opts.indexOf(ans)}}
-function buildQs(cfg){var R=rng(cfg.seed),all=D[cfg.tn],
-    pool=all.filter(function(d){return cfg.set==="all"||(cfg.set==="reg")===gReg(cfg.tn,d)});
-  if(!pool.length)pool=all.slice();
-  var order=[];while(order.length<cfg.n)order=order.concat(shuf(pool.slice(),R));order=order.slice(0,cfg.n);
-  return order.map(function(d){var k=cfg.kind==="mix"?(R()<.5?"form":"mean"):cfg.kind==="mixall"?["form","mean","listen"][Math.floor(R()*3)]:cfg.kind;
-    return k==="form"?qForm(d,all,R,cfg.tn):k==="listen"?qListen(d,all,R,cfg.tn):qMean(d,all,R)})}
+// The host can pick several tenses: each question takes the next tense from a shuffled rotation
+// (so they are spread evenly), then the next verb from that tense's own shuffled list.
+function tensesOf(cfg){var t=(cfg.tns&&cfg.tns.length?cfg.tns:[cfg.tn]).filter(function(x){return D[x]});return t.length?t:["pres"]}
+function buildQs(cfg){var R=rng(cfg.seed),tns=tensesOf(cfg),pools={},queues={};
+  tns.forEach(function(tn){var all=D[tn],pool=all.filter(function(d){return cfg.set==="all"||(cfg.set==="reg")===gReg(tn,d)});pools[tn]=pool.length?pool:all.slice();queues[tn]=[]});
+  var turns=[];while(turns.length<cfg.n)turns=turns.concat(shuf(tns.slice(),R));turns=turns.slice(0,cfg.n);
+  return turns.map(function(tn){var all=D[tn];if(!queues[tn].length)queues[tn]=shuf(pools[tn].slice(),R);var d=queues[tn].pop();
+    var k=cfg.kind==="mix"?(R()<.5?"form":"mean"):cfg.kind==="mixall"?["form","mean","listen"][Math.floor(R()*3)]:cfg.kind;
+    var q=k==="form"?qForm(d,all,R,tn):k==="listen"?qListen(d,all,R,tn):qMean(d,all,R);q.tn=tn;return q})}
 
 /* ---------- room helpers ---------- */
 function pres(p){try{var r=ROOM.presence(p);if(r&&r.catch)r.catch(function(e){GS.connErr=(e&&e.code)||"error";updConn()})}catch(e){}}
@@ -1039,7 +1046,7 @@ function renderLobby(ps){if(ps.length>1)GS.seenOthers=true;if(GS.lastN&&ps.lengt
   $("gCfg").hidden=!isHost;
   $("gWait").hidden=isHost;$("gWait").textContent=h?"You're in! Waiting for "+nm(h)+" (host) to start the quiz.":"Waiting for the host…";
   $("gSpec").hidden=!(h&&h.presence.st==="play"&&GS.ignoreG&&h.presence.g===GS.ignoreG)}
-function startGame(){SND.unlock();var cfg={tn:$("cTn").value,set:$("cSet").value,kind:$("cKind").value,n:parseInt($("cN").value,10),qt:parseInt($("cQt").value,10),seed:Math.floor(Math.random()*2147483647)};
+function startGame(){SND.unlock();var tns=pickedTenses();var cfg={tn:tns[0],tns:tns,set:$("cSet").value,kind:$("cKind").value,n:parseInt($("cN").value,10),qt:parseInt($("cQt").value,10),seed:Math.floor(Math.random()*2147483647)};
   var g="g"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36);beginGame(g,cfg,true)}
 function beginGame(g,cfg,asHost){GS.G=g;GS.cfg=cfg;GS.n=cfg.n;GS.qt=Math.min(60,Math.max(5,+cfg.qt||20))*1000;GS.endSnd=null;GS.lastTick=0;GS.qs=buildQs(cfg);GS.i=-1;GS.score=0;GS.correct=0;GS.ms=0;GS.answered=false;GS.adv=false;GS.pending=null;
   var patch={st:"play",g:g,a:0,s:0,c:0,ms:0};if(asHost)patch.cfg=cfg;pres(patch);
@@ -1051,6 +1058,7 @@ function countdown(n,g){if(GS.G!==g||GS.screen!=="play")return;if(n===0)SND.go()
 /* ---------- questions ---------- */
 function showQ(i){GS.lastTick=0;$("gTime").textContent=Math.round(GS.qt/1000)+"s";$("gTime").className="timer";$("gBar").className="bar";GS.i=i;GS.answered=false;GS.picked=-1;GS.adv=false;GS.shownAt=Date.now();var q=GS.qs[i];
   $("gProg").textContent="Question "+(i+1)+" of "+GS.n;$("gScore").textContent=GS.score;$("gBarI").style.width="100%";$("gFb").textContent="";$("gFb").className="fb";
+  var tg=$("gTense");tg.hidden=q.t==="mean";tg.textContent=TNAME[q.tn]||"";
   $("gVerb").textContent=q.t==="listen"?"🎧 Listen":q.verb;$("gEng").textContent=q.t==="form"?q.eng:"";$("gPlay").hidden=q.t!=="listen";
   if(q.t==="listen"){$("gAsk").textContent="Which verb did you hear?";window.SAY.say(q.say)}
   else{$("gAsk").innerHTML="";if(q.t==="form"){$("gAsk").appendChild(document.createTextNode("Which form goes with "));var b=document.createElement("b");b.textContent=q.pron;$("gAsk").appendChild(b);$("gAsk").appendChild(document.createTextNode("?"))}else $("gAsk").textContent="What does it mean?"}
@@ -1098,6 +1106,16 @@ function onNet(){if(!ROOM)return;var ps=players(),h=hostOf(ps);updConn();
 function app(m){$("practice").hidden=(m!=="prac");$("play").hidden=(m!=="play");$("aPrac").className=(m==="prac"?"on":"");$("aPlay").className=(m==="play"?"on":"")}
 $("aPrac").onclick=function(){app("prac")};$("aPlay").onclick=function(){app("play")};
 $("gSay").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say)};$("gSlow").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say,true)};
+var TNAME={pres:"Présent",past:"Passé composé",fut:"Futur simple",fpro:"Futur proche",prec:"Passé récent",impv:"Impératif",imp:"Imparfait",cond:"Conditionnel",ger:"Gérondif"};
+var PICK={pres:true};try{var sv0=JSON.parse(localStorage.getItem("fq-tenses")||"null");if(sv0&&sv0.length){PICK={};sv0.forEach(function(t){if(TNAME[t])PICK[t]=true})}}catch(e){}
+function pickedTenses(){var t=Object.keys(TNAME).filter(function(k){return PICK[k]});return t.length?t:["pres"]}
+function renderTns(){var box=$("cTns");box.innerHTML="";Object.keys(TNAME).forEach(function(k){var b=document.createElement("button");b.type="button";b.textContent=TNAME[k];
+    b.className=PICK[k]?"on":"";b.setAttribute("aria-pressed",PICK[k]?"true":"false");
+    b.onclick=function(){if(PICK[k]&&pickedTenses().length===1)return;PICK[k]=!PICK[k];saveTns();renderTns()};box.appendChild(b)})}
+function saveTns(){try{localStorage.setItem("fq-tenses",JSON.stringify(pickedTenses()))}catch(e){}}
+$("cTnAll").onclick=function(){Object.keys(TNAME).forEach(function(k){PICK[k]=true});saveTns();renderTns()};
+$("cTnOne").onclick=function(){PICK={pres:true};saveTns();renderTns()};
+renderTns();
 $("gCreateBtn").onclick=doCreate;[].forEach.call(document.querySelectorAll(".snd"),function(b){b.onclick=SND.toggle});SND.label();$("gCopyLink").onclick=copyLink;$("gJoinBtn").onclick=function(){doJoin()};$("gSoloBtn").onclick=doSolo;$("gStart").onclick=startGame;
 $("gLeave").onclick=leaveRoom;$("gLeave2").onclick=leaveRoom;$("gBack").onclick=backToLobby;
 $("gCode").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();doJoin()}});
