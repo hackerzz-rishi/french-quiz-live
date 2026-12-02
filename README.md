@@ -42,6 +42,9 @@ Nine tenses, each with regular and irregular verb groups, a cheat sheet, and a *
 | Conditionnel présent | I would speak | future stem + imparfait endings |
 | Gérondif | while speaking | en + nous stem + ant (étant, ayant, sachant) |
 
+**Verbs:** about 130 verbs, including every verb from the class's "Top 100" and "75 most common" lists (with reflexive verbs such as se lever, s'asseoir, se souvenir, and stem-change verbs such as acheter, appeler, préférer).
+Futur proche and passé récent have no irregular verbs, so they show every verb without Irregular/Regular tabs. Cheat sheets show the rules first, then irregular verbs, then regular verbs.
+
 The newer tenses are generated from the present and future data with these rules plus explicit tables for the
 irregular verbs. The browser tests check them against known correct conjugations.
 All tenses work in every practice mode, in Listening, and in Play with friends.

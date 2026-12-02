@@ -155,6 +155,38 @@ const mockSpeech = () => {
     ok(/Only venir changes/.test(await p.textContent("#rpre")), "passé récent cheat sheet shows the venir table");
     ok(await p.evaluate(() => window.spoken(1, "parle", false, "impv")) === "parle" && await p.evaluate(() => window.spoken(0, "parlant", false, "ger")) === "en parlant", "group listening speaks impératif and gérondif correctly");
 
+    // ---- verbs from the class lists, cheat sheet order, verb-set tabs ----
+    const IMG = ["aller","avoir","être","faire","dire","pouvoir","voir","vouloir","savoir","venir","prendre","mettre","donner","parler","trouver","aimer","passer","penser","croire","demander","tenir","comprendre","rester","sortir","arriver","entrer","appeler","travailler","attendre","chercher","tomber","rendre","écrire","lire",
+      "jouer","partir","ouvrir","finir","manger","vivre","commencer","suivre","perdre","recevoir","répondre","connaître","se lever","écouter","acheter","apprendre","choisir","courir","boire","parvenir","envoyer","montrer","rire","utiliser","offrir","descendre","monter","se rappeler","dormir","servir","obtenir","sentir","se souvenir","permettre",
+      "revenir","remettre","devenir","appartenir","reconnaître","plaire","falloir","valoir","naître","mourir","sourire","appuyer","payer","essayer","préférer","espérer","lancer","tuer","sauver","placer","garder","compter","tirer","ramener","porter","habiter","cacher","arrêter","gagner","envahir","occuper","proposer","accepter","refuser",
+      "devoir","s'asseoir","regarder","oublier","fermer","changer","se coucher","s'habiller","étudier","pleurer","réfléchir"];
+    const missing = await p.evaluate((IMG) => { const out = []; for (const t of TENSES) { const have = new Set(D[t].map((d) => d[0].toLowerCase()));
+      IMG.forEach((v) => { const skip = (t === "impv" && ["pouvoir", "valoir", "falloir"].includes(v)) || (t === "ger" && v === "falloir") || (t === "prec" && v === "falloir"); if (!skip && !have.has(v)) out.push(t + ":" + v); }); } return out; }, IMG);
+    ok(missing.length === 0, "every verb from the class lists is in every tense" + (missing.length ? ": " + missing.slice(0, 10).join(", ") : ""));
+    const RX = { pres: { "Se lever": "me lève|te lèves|se lève|nous levons|vous levez|se lèvent", Acheter: "achète|achètes|achète|achetons|achetez|achètent", "S'asseoir": "m’assieds|-|s’assied|nous asseyons|-|-" },
+      past: { "Se lever": "me suis levé|t’es levé|s’est levé|nous sommes levés|vous êtes levé|se sont levés", "S'asseoir": "-|-|-|-|-|se sont assis", Vivre: "ai vécu|-|-|-|-|-", Rester: "suis resté|-|-|-|-|-" },
+      fut: { Acheter: "achèterai|-|-|-|-|-", Appeler: "appellerai|-|-|-|-|-", "Se souvenir": "me souviendrai|-|-|-|-|-" },
+      fpro: { "Se lever": "vais me lever|vas te lever|va se lever|allons nous lever|allez vous lever|vont se lever" },
+      impv: { "Se lever": "-|lève-toi|-|levons-nous|levez-vous|-", "S'asseoir": "-|assieds-toi|-|asseyons-nous|asseyez-vous|-" },
+      imp: { Rire: "riais|-|-|riions|-|-", Étudier: "-|-|-|étudiions|-|-" },
+      ger: { "Se lever": "se levant", "S'habiller": "s’habillant" } };
+    const wrong2 = await p.evaluate((EXP) => { const out = [];
+      for (const t in EXP) for (const v in EXP[t]) { const row = D[t].find((r) => r[0] === v); if (!row) { out.push(t + " " + v + " missing"); continue; }
+        EXP[t][v].split("|").forEach((f, k) => { if (f !== "-" && !row[2][k].split("/").includes(f)) out.push(t + " " + v + " " + k + ": " + row[2][k] + " ≠ " + f); }); }
+      return out; }, RX);
+    ok(wrong2.length === 0, "reflexive and stem-change verbs conjugate correctly" + (wrong2.length ? ": " + wrong2.join("; ") : ""));
+    await p.click("#nPres"); await p.click("#tRef"); await p.click("#sAll");
+    ok(await p.evaluate(() => { const r = document.getElementById("rpre"), t = document.getElementById("rt"); return !!r.querySelector(".rulebox") && (r.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) > 0; }), "cheat sheet shows the rules first");
+    const secs = await p.evaluate(() => [...document.querySelectorAll("#rt td.gh")].map((t) => t.textContent));
+    ok(secs[0] === "Special" && secs.indexOf("Regular -er") > secs.indexOf("Extra"), "cheat sheet lists irregular verbs before regular ones");
+    for (const t of ["Fpro", "Prec"]) { await p.click("#n" + t); ok(await p.isHidden("#sets") && (await p.locator("#chips button").count()) > 100, t + ": no Irregular/Regular tabs, every verb shown"); }
+    await p.click("#nImp"); await p.click("#sIrr");
+    ok((await p.locator("#chips button").allTextContents()).join(",") === "Être", "imparfait: only être is irregular");
+    await p.click("#nImpv");
+    ok((await p.locator("#chips button").allTextContents()).join(",") === "Être,Avoir,Savoir,Vouloir", "impératif: only sois, aie, sache, veuille are irregular");
+    await p.click("#nPres");
+    ok(await p.isVisible("#sets"), "present still has Irregular/Regular/Combined");
+
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {
     console.log("FAIL " + e.message); failed++;
