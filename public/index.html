@@ -12,9 +12,15 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--ink);font-family:"Source Serif 4",Georgia,"Times New Roman",serif;line-height:1.55;font-size:17px}
-main{max-width:560px;margin:0 auto;padding:20px 16px 48px}
-main.wide{max-width:980px}
-#rt th,#rt td{white-space:nowrap}
+/* one fixed width for the whole site (the cheat sheet's width), so nothing jumps when you switch tabs */
+main{max-width:980px;margin:0 auto;padding:20px 16px 48px}
+/* tables always fill their card exactly; long text wraps instead of stretching the table */
+.wrap table,#rt{width:100%;table-layout:fixed}
+#rt th,#rt td{white-space:normal;overflow-wrap:break-word}
+/* phones: a 6-person table keeps its words whole and scrolls sideways inside its own box; the page itself never changes width */
+@media(max-width:600px){#rt.many{min-width:560px}}
+#rt th:first-child,#rt td:first-child{width:22%}
+#rt td.gh{width:auto}
 @media(max-width:600px){#ref{padding:10px 6px}#rt{font-size:.7rem}#rt th,#rt td{padding:5px 3px}#rt small{font-size:.62rem;white-space:normal}}
 h1{font-size:1.6rem;margin:4px 0 4px;letter-spacing:-.01em}
 .sub{color:var(--muted);margin:0 0 18px;font-size:.95rem}
@@ -591,7 +597,7 @@ function view(){if(MODE==="map"&&!isComp(TN))MODE="quick";if(MODE==="ref"&&TN===
   ["quick","table","fr2en","en2fr","listen","ref","map"].forEach(function(k){$("t"+k[0].toUpperCase()+k.slice(1)).className=(k===MODE?"on":"")});
   $("tMap").hidden=!isComp(TN);
   $("filters").hidden=(MODE==="ref"||MODE==="map");$("psub").hidden=!(isComp(TN)&&MODE==="quick");
-  document.querySelector("main").className=(MODE==="ref"?"wide":"")}
+}
 function setMode(m){MODE=m;view();if(m==="listen"){SAY.prime();lCheckVoice();if(!L.cur||L.done)lNew();else setTimeout(function(){lPlay(false)},250)}}
 function setSub(s){SUB=s;var ids={form:"uF",aux:"uA",part:"uP"};Object.keys(ids).forEach(function(k){$(ids[k]).className=(k===s?"on":"")});view();pcNew()}
 function setSet(s){set=s;["Irr","Reg","All"].forEach(function(k){$("s"+k).className=(k.toLowerCase()===s?"on":"")});renderGroups();renderChips();renderRef();restart()}
@@ -806,6 +812,7 @@ function auxTable(){var x=HELP[TN];if(!x)return"";var h="<b>Only "+x[0]+" change
 function renderRef(){var L=DS(),past=isComp(TN),allG=(TN==="fut"||TN==="cond"),h="";
   if(past)h="<tr><th>Verb</th><th>Participle</th><th>Auxiliary</th></tr>";
   var cols=TN==="impv"?[1,3,4]:TN==="ger"?[0]:[0,1,2,3,4,5];
+  $("rt").className=(!past&&cols.length>3)?"many":"";
   if(!past){h="<tr><th>Verb</th>";cols.forEach(function(k){h+="<th>"+plabel(k,false)+"</th>"});h+="</tr>"}
   (allG?groups(TN,"all"):groups(TN,set)).forEach(function(gr){var g=gr[0],rows="",ord=L.map(function(d,i){return i});
     if(past&&g==="etre"){var EO=["Devenir","Revenir","Monter","Rester","Sortir","Venir","Aller","Naître","Descendre","Entrer","Rentrer","Tomber","Retourner","Arriver","Mourir","Partir"];
