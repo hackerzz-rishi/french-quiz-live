@@ -92,6 +92,16 @@ select{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);bor
 .say:hover,.say:focus-visible{color:var(--accent);border-bottom-color:var(--accent)}
 .say.on{background:var(--okbg);color:var(--ok)}
 .saytip{margin:0 0 10px}
+.vpick{display:flex;gap:8px;margin:8px 0}
+.vpick select,.vpick input{flex:1;min-width:0;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+.vt td,.vt th{vertical-align:top;text-align:left}
+.vt th.vtn{font-size:.9rem}
+.vt th.vtn small{display:block;font-weight:400;color:var(--muted);font-size:.72rem}
+.vt .fr{font-weight:700}
+.vt .en{display:block;font-size:.76rem;color:var(--muted);margin-top:2px;line-height:1.3}
+.vt td.vna{color:var(--muted)}
+.vt.hidefr .fr:not(.shown){color:transparent;background:var(--line);border-radius:4px}
+@media(max-width:600px){#vt{min-width:640px}}
 .rulebox{background:var(--okbg);border-radius:8px;padding:10px 12px;margin:0 0 12px;font-size:.92rem;line-height:1.5}
 .snd{margin-left:auto;padding:2px 10px;font-size:.85rem}
 .pl{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
@@ -113,7 +123,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 <h1>French verbs</h1>
 <p class="sub">Pick a tense, then practise. Accents are optional by default.</p>
 
-<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aPlay">Play with friends</button></div>
+<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aVerb">Verb by verb</button><button id="aPlay">Play with friends</button></div>
 <div id="practice">
 <div class="tabs tense" id="tenses">
   <button id="nPres" class="on" onclick="setTense('pres')">Present<small>présent</small></button>
@@ -227,6 +237,19 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
   <p class="hint" id="rules"></p>
 </section>
 </div>
+
+<section id="verbs" class="card" hidden>
+  <p class="q" style="margin-top:0">Learn one verb in every tense</p>
+  <p class="hint">Pick a verb to see all its forms side by side, with the English for each one: I go, I went, I was going, I will go, I would go, I could go, let's go…</p>
+  <div class="vpick"><button id="vPrev" type="button" aria-label="Previous verb">◀</button><select id="vSel" aria-label="Verb"></select><button id="vNext" type="button" aria-label="Next verb">▶</button></div>
+  <div class="vpick"><input type="text" id="vFind" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search: aller, go, se lever…" aria-label="Search a verb"><button id="vFindBtn" type="button">Find</button></div>
+  <p class="fb bad" id="vMsg" aria-live="polite"></p>
+  <p class="verb" id="vName"></p>
+  <p class="eng" id="vEng"></p>
+  <label class="opts"><input type="checkbox" id="vHide"> Test yourself: hide the French (tap a box to reveal it)</label>
+  <p class="hint saytip">🔊 Tap any form to hear it in French.</p>
+  <div class="wrap"><table id="vt" class="vt"></table></div>
+</section>
 
 <section id="play" hidden>
   <div id="gJoin" class="card">
@@ -492,7 +515,7 @@ var PREC=PV.filter(function(d){return d[0]!=="Falloir"}).map(function(d){return[
 var IMPV_IRR={"Être":["sois","soyons","soyez"],"Avoir":["aie","ayons","ayez"],"Savoir":["sache","sachons","sachez"],"Vouloir":["veuille","veuillons","veuillez"]};
 function impvGrp(d){if(IMPV_IRR[d[0]])return"mirr";var g=d[3];if(g==="er"||g==="yer"||g==="cer"||g==="ger"||g==="stem")return"mer";if(g==="ir2")return"mir";if(g==="re2")return"mre";
   return(d[0]==="Aller"||/es$/.test(d[2][1].split("/")[0]))?"mdrop":"mpres"}
-var NO_IMPV=["Pouvoir","Valoir","Falloir","Pleuvoir"];
+var NO_IMPV=["Pouvoir","Devoir","Naître","Valoir","Falloir","Pleuvoir"];  // verbs not used as orders
 function tie(f,p){return f.split("/").map(function(x){return x+"-"+p}).join("/")}
 var IMPV=VB.filter(function(d){return NO_IMPV.indexOf(d[0])<0}).map(function(d){var f=IMPV_IRR[d[0]],tu,no,vo;
   if(f){tu=f[0];no=f[1];vo=f[2]}else{tu=d[0]==="Aller"?"va":d[2][1].split("/").map(function(x){return x.replace(/es$/,"e")}).join("/");no=d[2][3];vo=d[2][4]}
@@ -806,6 +829,91 @@ Object.keys(TRICK).forEach(function(k){var t=TRICK[k];t.rules="<b>"+t.name+"</b>
 function renderTrick(){var t=TRICK[TN];$("tsum").textContent="💡 Rules and memory trick: "+t.name;
   $("tbody").innerHTML="<h4>When to use it</h4><p>"+t.use+"</p><h4>How to form it</h4><p>"+t.form+"</p><h4>Irregular verbs</h4><p>"+t.irr+"</p><h4>Memory trick</h4><p class='mem'>"+t.mem+"</p>"}
 
+/* ---------- Verb by verb: one verb, every tense, with the English for each form ---------- */
+// English irregular verbs: base → [past, past participle, -ing (when not regular)]
+var ENIRR={be:["was","been","being"],have:["had","had","having"],go:["went","gone"],do:["did","done"],say:["said","said"],see:["saw","seen","seeing"],know:["knew","known"],
+  come:["came","come","coming"],hold:["held","held"],take:["took","taken","taking"],read:["read","read"],sleep:["slept","slept"],leave:["left","left","leaving"],
+  feel:["felt","felt"],write:["wrote","written","writing"],drive:["drove","driven","driving"],drink:["drank","drunk"],put:["put","put","putting"],run:["ran","run","running"],
+  speak:["spoke","spoken"],choose:["chose","chosen","choosing"],grow:["grew","grown"],sell:["sold","sold"],hear:["heard","heard"],lose:["lost","lost","losing"],
+  eat:["ate","eaten"],throw:["threw","thrown"],send:["sent","sent"],understand:["understood","understood"],become:["became","become","becoming"],give:["gave","given","giving"],
+  find:["found","found"],think:["thought","thought"],fall:["fell","fallen"],show:["showed","shown"],keep:["kept","kept"],hide:["hid","hidden","hiding"],
+  win:["won","won","winning"],forget:["forgot","forgotten","forgetting"],buy:["bought","bought"],bring:["brought","brought"],get:["got","got","getting"],
+  sit:["sat","sat","sitting"],stop:["stopped","stopped","stopping"],prefer:["preferred","preferred","preferring"],pay:["paid","paid"],begin:["began","begun","beginning"],
+  learn:["learned","learned"],die:["died","died","dying"],lie:["lay","lain","lying"]};
+// stative verbs: the imparfait is a simple past (I knew), not "was …ing"
+var STATIVE=["be","have","know","see","hear","want","like","love","prefer","hope","believe","belong","recognize","understand","remember","please","owe"];
+// a few French verbs need English that the rules can't produce
+var ENOV={"Pouvoir":{en:"be able to",pres:"can",imp:"could",cond:"could",noCould:1},"Devoir":{en:"have to",cond:"should",noCould:1},
+  "Falloir":{en:"be necessary",it:1,noCould:1},"Pleuvoir":{en:"rain",it:1},"Valoir":{en:"be worth"},"Naître":{en:"be born"}};
+function enOf(d){var ov=ENOV[d[0]]||{},m=ov.en||d[1].split("/")[0].replace(/\(.*?\)/g,"").replace(/^\s*(to\s+)?/,"").trim();
+  var w=m.split(/\s+/),b=w[0],rest=w.slice(1).join(" "),ir=ENIRR[b]||[];
+  var s3=b==="have"?"has":/(s|x|z|ch|sh|o)$/.test(b)?b+"es":/[^aeiou]y$/.test(b)?b.slice(0,-1)+"ies":b+"s";
+  var ed=/e$/.test(b)?b+"d":/[^aeiou]y$/.test(b)?b.slice(0,-1)+"ied":b+"ed";
+  var ing=ir[2]||(b==="be"||/ee$/.test(b)?b+"ing":/ie$/.test(b)?b.slice(0,-2)+"ying":/[^e]e$/.test(b)?b.slice(0,-1)+"ing":b+"ing");
+  return{b:b,r:rest?" "+rest:"",s3:s3,past:ir[0]||ed,pp:ir[1]||ed,ing:ing,ov:ov,stat:STATIVE.indexOf(b)>-1}}
+var ENSUB=["I","you","he/she","we","you","they"];
+function beP(k){return["am","are","is","are","are","are"][k]}
+function beW(k){return k===0||k===2?"was":"were"}
+function enForm(d,tn,k){var e=enOf(d),o=e.ov,s=o.it?"it":ENSUB[k],K=o.it?2:k,R=e.r,be=e.b==="be";
+  if(o[tn])return s+" "+o[tn];
+  switch(tn){
+   case"pres":return s+" "+(be?beP(K):K===2?e.s3:e.b)+R;
+   case"past":return s+" "+(be?beW(K):e.past)+R;
+   case"imp":return be?s+" "+beW(K)+R:e.stat?s+" "+e.past+R:s+" "+beW(K)+" "+e.ing+R;
+   case"fut":return s+" will "+e.b+R;
+   case"fpro":return s+" "+beP(K)+" going to "+e.b+R;
+   case"prec":return s+" "+(K===2?"has":"have")+" just "+e.pp+R;
+   case"cond":return s+" would "+e.b+R;
+   case"could":return s+" could "+e.b+R;
+   case"impv":var v=e.b+R;return k===3?"let's "+v+"!":v.charAt(0).toUpperCase()+v.slice(1)+"!";
+   case"ger":return"while "+e.ing+R}}
+window.enForm=enForm;
+
+// rows of the table, in the order the class learns them
+var VROWS=[["pres","Présent","now"],["past","Passé composé","past, finished"],["imp","Imparfait","was …ing / used to"],["fut","Futur simple","will"],
+  ["fpro","Futur proche","going to"],["prec","Passé récent","have just"],["cond","Conditionnel","would"],["could","Could","pouvoir + infinitive"],
+  ["impv","Impératif","orders, let's"],["ger","Gérondif","while …ing"]];
+var POUVC=["pourrais","pourrais","pourrait","pourrions","pourriez","pourraient"];
+function vRow(tn,name){if(tn==="could"){var b=VB.filter(function(x){return x[0]===name})[0];if(!b||(ENOV[name]||{}).noCould)return null;
+    return[name,b[1],POUVC.map(function(a,k){return a+" "+infP(b,k)}),"",!!b[4]]}
+  return D[tn].filter(function(x){return x[0]===name})[0]||null}
+// compact être agreement: "suis allé/suis allée" → "suis allé(e)"
+function compact(f){var a=f.split("/");if(a.length===2&&a[1]===a[0]+"e")return a[0]+"(e)";
+  if(a.length===2&&a[0].slice(-1)==="s"&&a[1]===a[0].slice(0,-1)+"es")return a[0].slice(0,-1)+"(e)s";
+  if(a.length===4&&a[1]===a[0]+"e"&&a[2]===a[0]+"s"&&a[3]===a[0]+"es")return a[0]+"(e)(s)";return a.join(" / ")}
+var VV={name:"Aller"};
+function vNames(){return VB.map(function(d){return d[0]}).sort(function(a,b){return a.localeCompare(b,"fr")})}
+function renderVerbView(){var names=vNames(),sel=$("vSel");
+  if(names.indexOf(VV.name)<0)VV.name="Aller";
+  if(!sel.options.length)names.forEach(function(n){var o=document.createElement("option");o.value=n;o.textContent=n;sel.appendChild(o)});
+  sel.value=VV.name;var b=VB.filter(function(x){return x[0]===VV.name})[0];
+  $("vName").textContent=VV.name;$("vEng").textContent=b[1];
+  var h="<tr><th>Tense</th>";P.forEach(function(p){h+="<th>"+p+"</th>"});h+="</tr>";
+  VROWS.forEach(function(r){var tn=r[0],d=vRow(tn,VV.name);h+="<tr><th class='vtn'>"+r[1]+"<small>"+r[2]+"</small></th>";
+    if(!d){h+="<td colspan='6' class='vna'>—</td></tr>";return}
+    if(tn==="ger"){h+="<td colspan='6'>"+vCell(d,tn,0,"en "+d[2][0])+"</td></tr>";return}
+    for(var k=0;k<6;k++){var f=d[2][k];
+      if(!f||(d[4]&&k!==2)||(tn==="impv"&&[1,3,4].indexOf(k)<0)){h+="<td class='vna'>—</td>";continue}
+      h+="<td>"+vCell(d,tn,k,compact(f))+"</td>"}
+    h+="</tr>"});
+  $("vt").innerHTML=h;try{history.replaceState(null,"","#verb-"+encodeURIComponent(VV.name))}catch(e){}}
+function vCell(d,tn,k,shown){var say=tn==="could"?spoken(k,d[2][k],d[4],"cond"):tn==="ger"?shown:spoken(k,d[2][k],d[4],tn);
+  return sp(say,"<span class='fr'>"+esc(shown)+"</span>")+"<span class='en'>"+esc(enForm(d,tn,k))+"</span>"}
+function vGo(step){var n=vNames(),i=n.indexOf(VV.name);VV.name=n[(i+step+n.length)%n.length];renderVerbView()}
+function vFind(q){q=norm(q||"");if(!q)return;var n=vNames(),hit=n.filter(function(x){return norm(x)===q||norm(baseInf(x))===q})[0]
+    ||n.filter(function(x){return norm(baseInf(x)).indexOf(q)===0})[0]
+    ||n.filter(function(x){var b=VB.filter(function(v){return v[0]===x})[0];return norm(b[1]).indexOf(q)>-1})[0];
+  if(hit){VV.name=hit;renderVerbView();$("vMsg").textContent=""}else $("vMsg").textContent="No verb found for “"+q+"”."}
+window.renderVerbView=renderVerbView;
+$("vSel").onchange=function(){VV.name=this.value;renderVerbView()};
+$("vPrev").onclick=function(){vGo(-1)};$("vNext").onclick=function(){vGo(1)};
+$("vFind").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();vFind(this.value)}});
+$("vFindBtn").onclick=function(){vFind($("vFind").value)};
+$("vHide").onchange=function(){$("vt").classList.toggle("hidefr",this.checked);var s=document.querySelectorAll("#vt .fr.shown");for(var i=0;i<s.length;i++)s[i].classList.remove("shown")};
+// in "hide French" mode, tapping a box reveals it (and plays it)
+$("vt").addEventListener("click",function(e){var c=e.target.closest&&e.target.closest("td");if(c){var f=c.querySelector(".fr");if(f)f.classList.add("shown")}});
+(function(){var m=/^#verb-(.+)$/.exec(location.hash);if(m){try{VV.name=decodeURIComponent(m[1])}catch(e){}}})();
+
 /* ---------- Cheat sheet ---------- */
 // futur proche and passé récent: show the one verb that changes
 var HELP={fpro:["aller",ALLER,""],prec:["venir",VENIRP," de"]};
@@ -1103,8 +1211,11 @@ function onNet(){if(!ROOM)return;var ps=players(),h=hostOf(ps);updConn();
       if(mx===0){beginGame(h.presence.g,h.presence.cfg,false);return}}}}
 
 /* ---------- wiring ---------- */
-function app(m){$("practice").hidden=(m!=="prac");$("play").hidden=(m!=="play");$("aPrac").className=(m==="prac"?"on":"");$("aPlay").className=(m==="play"?"on":"")}
-$("aPrac").onclick=function(){app("prac")};$("aPlay").onclick=function(){app("play")};
+function app(m){$("practice").hidden=(m!=="prac");$("play").hidden=(m!=="play");$("verbs").hidden=(m!=="verb");
+  $("aPrac").className=(m==="prac"?"on":"");$("aPlay").className=(m==="play"?"on":"");$("aVerb").className=(m==="verb"?"on":"");
+  if(m==="verb")window.renderVerbView();else if(/^#verb-/.test(location.hash)){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}}
+$("aPrac").onclick=function(){app("prac")};$("aPlay").onclick=function(){app("play")};$("aVerb").onclick=function(){app("verb")};
+if(/^#verb-/.test(location.hash))app("verb");
 $("gSay").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say)};$("gSlow").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say,true)};
 var TNAME={pres:"Présent",past:"Passé composé",fut:"Futur simple",fpro:"Futur proche",prec:"Passé récent",impv:"Impératif",imp:"Imparfait",cond:"Conditionnel",ger:"Gérondif"};
 var PICK={pres:true};try{var sv0=JSON.parse(localStorage.getItem("fq-tenses")||"null");if(sv0&&sv0.length){PICK={};sv0.forEach(function(t){if(TNAME[t])PICK[t]=true})}}catch(e){}

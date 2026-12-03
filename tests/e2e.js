@@ -183,7 +183,7 @@ const mockSpeech = () => {
       "revenir","remettre","devenir","appartenir","reconnaître","plaire","falloir","valoir","naître","mourir","sourire","appuyer","payer","essayer","préférer","espérer","lancer","tuer","sauver","placer","garder","compter","tirer","ramener","porter","habiter","cacher","arrêter","gagner","envahir","occuper","proposer","accepter","refuser",
       "devoir","s'asseoir","regarder","oublier","fermer","changer","se coucher","s'habiller","étudier","pleurer","réfléchir"];
     const missing = await p.evaluate((IMG) => { const out = []; for (const t of TENSES) { const have = new Set(D[t].map((d) => d[0].toLowerCase()));
-      IMG.forEach((v) => { const skip = (t === "impv" && ["pouvoir", "valoir", "falloir"].includes(v)) || (t === "ger" && v === "falloir") || (t === "prec" && v === "falloir"); if (!skip && !have.has(v)) out.push(t + ":" + v); }); } return out; }, IMG);
+      IMG.forEach((v) => { const skip = (t === "impv" && ["pouvoir", "devoir", "naître", "valoir", "falloir"].includes(v)) || (t === "ger" && v === "falloir") || (t === "prec" && v === "falloir"); if (!skip && !have.has(v)) out.push(t + ":" + v); }); } return out; }, IMG);
     ok(missing.length === 0, "every verb from the class lists is in every tense" + (missing.length ? ": " + missing.slice(0, 10).join(", ") : ""));
     const RX = { pres: { "Se lever": "me lève|te lèves|se lève|nous levons|vous levez|se lèvent", Acheter: "achète|achètes|achète|achetons|achetez|achètent", "S'asseoir": "m’assieds|-|s’assied|nous asseyons|-|-" },
       past: { "Se lever": "me suis levé|t’es levé|s’est levé|nous sommes levés|vous êtes levé|se sont levés", "S'asseoir": "-|-|-|-|-|se sont assis", Vivre: "ai vécu|-|-|-|-|-", Rester: "suis resté|-|-|-|-|-" },
@@ -208,6 +208,29 @@ const mockSpeech = () => {
     ok((await p.locator("#chips button").allTextContents()).join(",") === "Être,Avoir,Savoir,Vouloir", "impératif: only sois, aie, sache, veuille are irregular");
     await p.click("#nPres");
     ok(await p.isVisible("#sets"), "present still has Irregular/Regular/Combined");
+
+    // ---- Verb by verb page ----
+    await p.click("#aVerb");
+    ok(await p.isVisible("#verbs") && (await p.textContent("#vName")) === "Aller", "Verb by verb opens on aller");
+    const cell = async (row, col) => p.evaluate(([r, c]) => { const tr = document.querySelectorAll("#vt tr")[r]; const td = tr.children[c];
+      return (td.querySelector(".fr") ? td.querySelector(".fr").textContent : td.textContent) + " = " + (td.querySelector(".en") ? td.querySelector(".en").textContent : ""); }, [row, col]);
+    const want = [[1, 1, "vais = I go"], [2, 1, "suis allé(e) = I went"], [3, 3, "allait = he/she was going"], [4, 1, "irai = I will go"], [5, 4, "allons aller = we are going to go"],
+      [6, 1, "viens d’aller = I have just gone"], [7, 1, "irais = I would go"], [8, 1, "pourrais aller = I could go"], [9, 4, "allons = let's go!"], [10, 1, "en allant = while going"]];
+    const bad = []; for (const [r, c, w] of want) { const got = await cell(r, c); if (got !== w) bad.push(got + " (expected " + w + ")"); }
+    ok(bad.length === 0, "aller table: French and English for every tense" + (bad.length ? ": " + bad.join("; ") : ""));
+    await p.fill("#vFind", "get up"); await p.click("#vFindBtn");
+    ok((await p.textContent("#vName")) === "Se lever", "search by English finds se lever");
+    ok((await cell(2, 1)) === "me suis levé(e) = I got up" && (await cell(9, 2)) === "lève-toi = Get up!", "reflexive verb table (me suis levé(e), lève-toi)");
+    const engBad = await p.evaluate(() => { const out = []; VB.forEach((d) => { VROWS.forEach((r) => { const row = vRow(r[0], d[0]); if (!row) return;
+      [0, 1, 2, 3, 4, 5].forEach((k) => { if (!row[2][k]) return; const e = enForm(row, r[0], k); if (!e || /undefined|just bed\b|ERR/.test(e)) out.push(d[0] + " " + r[0] + " " + k + ": " + e); }); }); }); return out; });
+    ok(engBad.length === 0, "English is generated for every verb and tense" + (engBad.length ? ": " + engBad.slice(0, 5).join("; ") : ""));
+    await p.click("#vNext");
+    ok((await p.textContent("#vName")) !== "Se lever" && /#verb-/.test(p.url()), "next button moves on and the address links to the verb");
+    await p.check("#vHide");
+    ok(await p.evaluate(() => getComputedStyle(document.querySelector("#vt .fr")).color === "rgba(0, 0, 0, 0)"), "test-yourself mode hides the French");
+    await p.locator("#vt tr").nth(1).locator("td").first().click();
+    ok(await p.evaluate(() => document.querySelector("#vt tr:nth-child(2) td .fr").classList.contains("shown")), "tapping a box reveals it");
+    await p.uncheck("#vHide"); await p.click("#aPrac");
 
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {
