@@ -95,6 +95,10 @@ select{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);bor
 .vpick{display:flex;gap:8px;margin:8px 0}
 .vpick select,.vpick input{flex:1;min-width:0;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .vt td,.vt th{vertical-align:top;text-align:left}
+.vinfo{margin:10px 0 0;font-size:.85rem;color:var(--muted)}
+.vinfo b{display:inline-block;border-radius:999px;padding:1px 10px;margin-right:6px;font-size:.78rem}
+.vinfo b.irr{background:var(--badbg);color:var(--bad)}
+.vinfo b.reg{background:var(--okbg);color:var(--ok)}
 .vt th.vtn{font-size:.9rem}
 .vt th.vtn small{display:block;font-weight:400;color:var(--muted);font-size:.72rem}
 .vt .fr{font-weight:700}
@@ -241,9 +245,11 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 <section id="verbs" class="card" hidden>
   <p class="q" style="margin-top:0">Learn one verb in every tense</p>
   <p class="hint">Pick a verb to see all its forms side by side, with the English for each one: I go, I went, I was going, I will go, I would go, I could go, let's go…</p>
+  <div class="tabs" id="vSets"><button id="vsIrr" type="button" class="on">Irregular first</button><button id="vsReg" type="button">Regular</button><button id="vsAll" type="button">All verbs</button></div>
   <div class="vpick"><button id="vPrev" type="button" aria-label="Previous verb">◀</button><select id="vSel" aria-label="Verb"></select><button id="vNext" type="button" aria-label="Next verb">▶</button></div>
   <div class="vpick"><input type="text" id="vFind" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Search: aller, go, se lever…" aria-label="Search a verb"><button id="vFindBtn" type="button">Find</button></div>
   <p class="fb bad" id="vMsg" aria-live="polite"></p>
+  <p class="vinfo" id="vInfo"></p>
   <p class="verb" id="vName"></p>
   <p class="eng" id="vEng"></p>
   <label class="opts"><input type="checkbox" id="vHide"> Test yourself: hide the French (tap a box to reveal it)</label>
@@ -881,12 +887,29 @@ function vRow(tn,name){if(tn==="could"){var b=VB.filter(function(x){return x[0]=
 function compact(f){var a=f.split("/");if(a.length===2&&a[1]===a[0]+"e")return a[0]+"(e)";
   if(a.length===2&&a[0].slice(-1)==="s"&&a[1]===a[0].slice(0,-1)+"es")return a[0].slice(0,-1)+"(e)s";
   if(a.length===4&&a[1]===a[0]+"e"&&a[2]===a[0]+"s"&&a[3]===a[0]+"es")return a[0]+"(e)(s)";return a.join(" / ")}
-var VV={name:"Aller"};
-function vNames(){return VB.map(function(d){return d[0]}).sort(function(a,b){return a.localeCompare(b,"fr")})}
-function renderVerbView(){var names=vNames(),sel=$("vSel");
-  if(names.indexOf(VV.name)<0)VV.name="Aller";
-  if(!sel.options.length)names.forEach(function(n){var o=document.createElement("option");o.value=n;o.textContent=n;sel.appendChild(o)});
-  sel.value=VV.name;var b=VB.filter(function(x){return x[0]===VV.name})[0];
+// Irregular verbs first, in the class order (Special, Twin/family, IR, RE, Extra); then regular verbs A–Z.
+var VIRR_ORDER=["special","family","ir","re","extra"];
+function vIsIrr(name){var b=VB.filter(function(x){return x[0]===name})[0];return!!b&&REG.indexOf(b[3])<0}
+// verbs that conjugate like another one come straight after it (venir → revenir, devenir…), so families are learnt together
+var VFAM={"Venir":["Revenir","Devenir","Parvenir","Se souvenir"],"Tenir":["Obtenir","Appartenir"],"Prendre":["Apprendre","Comprendre"],
+  "Mettre":["Permettre","Remettre"],"Connaître":["Reconnaître"],"Rire":["Sourire"]};
+function vIrr(){var out=[],seen={};function add(n){if(!seen[n]){seen[n]=1;out.push(n);(VFAM[n]||[]).forEach(add)}}
+  VIRR_ORDER.forEach(function(g){VB.forEach(function(d){if(d[3]===g&&!seen[d[0]])add(d[0])})});return out}
+function vReg(){return VB.filter(function(d){return REG.indexOf(d[3])>-1}).map(function(d){return d[0]}).sort(function(a,b){return a.localeCompare(b,"fr")})}
+var VV={name:null,set:"irr"};
+try{var vs0=localStorage.getItem("fq-vset");if(vs0==="irr"||vs0==="reg"||vs0==="all")VV.set=vs0}catch(e){}
+function vNames(set){set=set||VV.set;return set==="irr"?vIrr():set==="reg"?vReg():vIrr().concat(vReg())}
+function vSetSet(set,keep){VV.set=set;try{localStorage.setItem("fq-vset",set)}catch(e){}
+  ["Irr","Reg","All"].forEach(function(k){$("vs"+k).className=(k.toLowerCase()===set?"on":"")});
+  if(!keep||vNames().indexOf(VV.name)<0)VV.name=vNames()[0];$("vSel").innerHTML="";renderVerbView()}
+function renderVerbView(){var sel=$("vSel");
+  // a verb picked from a link or search that is not in the current set switches to the set it belongs to
+  if(VV.name&&vNames().indexOf(VV.name)<0&&vNames("all").indexOf(VV.name)>-1){VV.set=vIsIrr(VV.name)?"irr":"reg";["Irr","Reg","All"].forEach(function(k){$("vs"+k).className=(k.toLowerCase()===VV.set?"on":"")});sel.innerHTML=""}
+  var names=vNames();if(names.indexOf(VV.name)<0)VV.name=names[0];
+  if(!sel.options.length){var groups=VV.set==="all"?[["Irregular verbs (learn these first)",vIrr()],["Regular verbs",vReg()]]:[[VV.set==="irr"?"Irregular verbs":"Regular verbs",names]];
+    groups.forEach(function(g){var og=document.createElement("optgroup");og.label=g[0];g[1].forEach(function(n){var o=document.createElement("option");o.value=n;o.textContent=n;og.appendChild(o)});sel.appendChild(og)})}
+  sel.value=VV.name;var b=VB.filter(function(x){return x[0]===VV.name})[0],irr=vIsIrr(VV.name),list=irr?vIrr():vReg();
+  $("vInfo").innerHTML=(irr?"<b class='irr'>Irregular</b>":"<b class='reg'>Regular</b>")+esc(GL[b[3]]||"")+" · "+(list.indexOf(VV.name)+1)+" of "+list.length+(irr?" irregular verbs: learn these first":" regular verbs");
   $("vName").textContent=VV.name;$("vEng").textContent=b[1];
   var h="<tr><th>Tense</th>";P.forEach(function(p){h+="<th>"+p+"</th>"});h+="</tr>";
   VROWS.forEach(function(r){var tn=r[0],d=vRow(tn,VV.name);h+="<tr><th class='vtn'>"+r[1]+"<small>"+r[2]+"</small></th>";
@@ -900,12 +923,14 @@ function renderVerbView(){var names=vNames(),sel=$("vSel");
 function vCell(d,tn,k,shown){var say=tn==="could"?spoken(k,d[2][k],d[4],"cond"):tn==="ger"?shown:spoken(k,d[2][k],d[4],tn);
   return sp(say,"<span class='fr'>"+esc(shown)+"</span>")+"<span class='en'>"+esc(enForm(d,tn,k))+"</span>"}
 function vGo(step){var n=vNames(),i=n.indexOf(VV.name);VV.name=n[(i+step+n.length)%n.length];renderVerbView()}
-function vFind(q){q=norm(q||"");if(!q)return;var n=vNames(),hit=n.filter(function(x){return norm(x)===q||norm(baseInf(x))===q})[0]
+function vFind(q){q=norm(q||"");if(!q)return;var n=vNames("all"),hit=n.filter(function(x){return norm(x)===q||norm(baseInf(x))===q})[0]
     ||n.filter(function(x){return norm(baseInf(x)).indexOf(q)===0})[0]
     ||n.filter(function(x){var b=VB.filter(function(v){return v[0]===x})[0];return norm(b[1]).indexOf(q)>-1})[0];
   if(hit){VV.name=hit;renderVerbView();$("vMsg").textContent=""}else $("vMsg").textContent="No verb found for “"+q+"”."}
 window.renderVerbView=renderVerbView;
 $("vSel").onchange=function(){VV.name=this.value;renderVerbView()};
+$("vsIrr").onclick=function(){vSetSet("irr")};$("vsReg").onclick=function(){vSetSet("reg")};$("vsAll").onclick=function(){vSetSet("all",true)};
+["Irr","Reg","All"].forEach(function(k){$("vs"+k).className=(k.toLowerCase()===VV.set?"on":"")});
 $("vPrev").onclick=function(){vGo(-1)};$("vNext").onclick=function(){vGo(1)};
 $("vFind").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();vFind(this.value)}});
 $("vFindBtn").onclick=function(){vFind($("vFind").value)};

@@ -211,7 +211,17 @@ const mockSpeech = () => {
 
     // ---- Verb by verb page ----
     await p.click("#aVerb");
-    ok(await p.isVisible("#verbs") && (await p.textContent("#vName")) === "Aller", "Verb by verb opens on aller");
+    ok(await p.isVisible("#verbs") && (await p.textContent("#vName")) === "Être" && /Irregular/.test(await p.textContent("#vInfo")), "Verb by verb opens on the irregular verbs, starting with être");
+    const irrList = await p.evaluate(() => [...document.querySelectorAll("#vSel option")].map((o) => o.value));
+    const allIrr = await p.evaluate((l) => l.every((n) => vIsIrr(n)), irrList);
+    ok(irrList.slice(0, 4).join(",") === "Être,Avoir,Aller,Faire" && irrList.length === 53 && allIrr, "irregular verbs first, in class order (" + irrList.length + " verbs)");
+    ok(irrList.indexOf("Revenir") === irrList.indexOf("Venir") + 1 && irrList.indexOf("Obtenir") === irrList.indexOf("Tenir") + 1 && irrList.indexOf("Comprendre") === irrList.indexOf("Apprendre") + 1, "verb families stay together (venir → revenir, tenir → obtenir)");
+    for (let i = 0; i < 3; i++) await p.click("#vNext");
+    ok((await p.textContent("#vName")) === "Faire" && /4 of 53/.test(await p.textContent("#vInfo")), "◀ ▶ steps through the irregular verbs");
+    await p.click("#vsReg");
+    ok(/Regular/.test(await p.textContent("#vInfo")) && (await p.locator("#vSel option").count()) === 76, "Regular button lists the regular verbs");
+    await p.click("#vsIrr");
+    await p.selectOption("#vSel", "Aller");
     const cell = async (row, col) => p.evaluate(([r, c]) => { const tr = document.querySelectorAll("#vt tr")[r]; const td = tr.children[c];
       return (td.querySelector(".fr") ? td.querySelector(".fr").textContent : td.textContent) + " = " + (td.querySelector(".en") ? td.querySelector(".en").textContent : ""); }, [row, col]);
     const want = [[1, 1, "vais = I go"], [2, 1, "suis allé(e) = I went"], [3, 3, "allait = he/she was going"], [4, 1, "irai = I will go"], [5, 4, "allons aller = we are going to go"],

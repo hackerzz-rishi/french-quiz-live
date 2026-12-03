@@ -53,6 +53,6 @@ All tenses work in every practice mode, in Listening, and in Play with friends.
 The **Verb by verb** tab shows one verb in every tense on a single table: rows are the tenses (présent, passé composé,
 imparfait, futur simple, futur proche, passé récent, conditionnel, *could* = pouvoir + infinitive, impératif, gérondif),
 columns are je … ils/elles, and every box has the French form and its English meaning (I go, I went, I was going,
-I will go, I am going to go, I have just gone, I would go, I could go, let's go!, while going). Tap a form to hear it,
+I will go, I am going to go, I have just gone, I would go, I could go, let's go!, while going). Irregular verbs come first (the teacher's advice), in class order with families kept together (venir → revenir, devenir…); **Irregular first / Regular / All verbs** buttons choose the set. Tap a form to hear it,
 search by French or English, step through verbs with ◀ ▶, and use **Test yourself** to hide the French and reveal
 one box at a time. Links like `/#verb-Aller` open a verb directly.
