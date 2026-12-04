@@ -56,3 +56,9 @@ columns are je … ils/elles, and every box has the French form and its English 
 I will go, I am going to go, I have just gone, I would go, I could go, let's go!, while going). Irregular verbs come first (the teacher's advice), in class order with families kept together (venir → revenir, devenir…); **Irregular first / Regular / All verbs** buttons choose the set. Tap a form to hear it,
 search by French or English, step through verbs with ◀ ▶, and use **Test yourself** to hide the French and reveal
 one box at a time. Links like `/#verb-Aller` open a verb directly.
+
+## Verb by verb in Play with friends
+Choose **📖 Verb by verb** as the question type in the lobby, then the verbs to play: all irregular verbs (the default),
+être/avoir/aller/faire, the regular verbs, or one specific verb. Each question gives an English meaning in some tense
+(e.g. "I would go") and everyone picks the right French form (j'irais); the wrong answers are the same verb in other
+tenses, so you have to know the tense. The tense is shown only after answering, and the answer is read out.
