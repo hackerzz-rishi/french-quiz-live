@@ -106,6 +106,31 @@ const mockSpeech = () => {
     ok(used.size === 4 && [...used].every((t) => ["pres", "past", "impv", "imp"].includes(t)), "questions come from all the picked tenses and only those (" + [...used].join(", ") + ")");
     ok((await amy.textContent("#gTense")).length > 0 && !(await amy.isHidden("#gTense")), "each question shows its tense (" + (await amy.textContent("#gTense")) + ")");
 
+    // ---- Verb by verb game ----
+    for (const pg of [host, amy]) { await pg.evaluate(() => { document.getElementById("gLeave").click(); }); await pg.waitForSelector("#gJoin:not([hidden])"); }
+    await host.click("#gCreateBtn"); await host.waitForSelector("#gLobby:not([hidden])");
+    const code3 = (await host.textContent("#gRoomCode")).trim();
+    await amy.fill("#gCode", code3); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
+    await host.waitForFunction(() => !document.getElementById("gStart").disabled);
+    await host.selectOption("#cKind", "vbv");
+    ok(await host.isVisible("#cVerbF") && await host.isHidden("#cTnF") && await host.isHidden("#cSetF"), "Verb by verb shows the verb picker instead of tenses");
+    ok((await host.inputValue("#cVerb")) === "irr", "Verb by verb defaults to the irregular verbs");
+    await host.selectOption("#cVerb", "Aller"); await host.selectOption("#cN", "10"); await host.click("#gStart");
+    for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
+    const hv = await host.evaluate(() => window.__gs.qs.map((q) => q.prompt + "=" + q.opts[q.ans]));
+    const av = await amy.evaluate(() => window.__gs.qs.map((q) => q.prompt + "=" + q.opts[q.ans]));
+    ok(JSON.stringify(hv) === JSON.stringify(av) && hv.length === 10, "both players get the same Verb by verb questions");
+    ok(await amy.evaluate(() => window.__gs.qs.every((q) => q.t === "vbv" && q.verb === "Aller" && q.opts.length === 4 && new Set(q.opts).size === 4)), "every question is about aller, with 4 different answers");
+    ok(/How do you say/.test(await amy.textContent("#gAsk")) && (await amy.textContent("#gVerb")) === "Aller", "question shows the English to translate (" + (await amy.textContent("#gAsk")) + ")");
+    ok(await amy.isHidden("#gTense"), "the tense is hidden until you answer (no give-away)");
+    const vans = await amy.evaluate(() => window.__gs.qs[0].ans);
+    await amy.locator("#gOpts button").nth(vans).click();
+    ok(/Correct/.test(await amy.textContent("#gFb")) && / = /.test(await amy.textContent("#gEng")), "right answer accepted and shown with its English (" + (await amy.textContent("#gEng")) + ")");
+    ok(await amy.isVisible("#gTense"), "the tense is shown after answering (" + (await amy.textContent("#gTense")) + ")");
+    const vq = await host.evaluate(() => { const out = []; for (let s = 1; s <= 300; s++) { const q = window.__vbv.build({ kind: "vbv", vb: "irr", n: 1, seed: s })[0];
+      const cells = window.__vbv.cells(q.verb); if (new Set(q.opts).size !== 4 || q.ans < 0 || q.opts.some((o, i) => i !== q.ans && cells.some((c) => c.fr === o && c.en === q.prompt))) out.push(q.verb + ": " + q.prompt); } return out; });
+    ok(vq.length === 0, "300 irregular-verb questions: no duplicate or double-correct answers" + (vq.length ? ": " + vq.slice(0, 3).join("; ") : ""));
+
     // ---- listening practice ----
     const p = await newPage("practice");
     await p.click("#tListen"); await p.waitForTimeout(500);
@@ -211,7 +236,17 @@ const mockSpeech = () => {
 
     // ---- Verb by verb page ----
     await p.click("#aVerb");
-    ok(await p.isVisible("#verbs") && (await p.textContent("#vName")) === "Aller", "Verb by verb opens on aller");
+    ok(await p.isVisible("#verbs") && (await p.textContent("#vName")) === "Être" && /Irregular/.test(await p.textContent("#vInfo")), "Verb by verb opens on the irregular verbs, starting with être");
+    const irrList = await p.evaluate(() => [...document.querySelectorAll("#vSel option")].map((o) => o.value));
+    const allIrr = await p.evaluate((l) => l.every((n) => vIsIrr(n)), irrList);
+    ok(irrList.slice(0, 4).join(",") === "Être,Avoir,Aller,Faire" && irrList.length === 53 && allIrr, "irregular verbs first, in class order (" + irrList.length + " verbs)");
+    ok(irrList.indexOf("Revenir") === irrList.indexOf("Venir") + 1 && irrList.indexOf("Obtenir") === irrList.indexOf("Tenir") + 1 && irrList.indexOf("Comprendre") === irrList.indexOf("Apprendre") + 1, "verb families stay together (venir → revenir, tenir → obtenir)");
+    for (let i = 0; i < 3; i++) await p.click("#vNext");
+    ok((await p.textContent("#vName")) === "Faire" && /4 of 53/.test(await p.textContent("#vInfo")), "◀ ▶ steps through the irregular verbs");
+    await p.click("#vsReg");
+    ok(/Regular/.test(await p.textContent("#vInfo")) && (await p.locator("#vSel option").count()) === 76, "Regular button lists the regular verbs");
+    await p.click("#vsIrr");
+    await p.selectOption("#vSel", "Aller");
     const cell = async (row, col) => p.evaluate(([r, c]) => { const tr = document.querySelectorAll("#vt tr")[r]; const td = tr.children[c];
       return (td.querySelector(".fr") ? td.querySelector(".fr").textContent : td.textContent) + " = " + (td.querySelector(".en") ? td.querySelector(".en").textContent : ""); }, [row, col]);
     const want = [[1, 1, "vais = I go"], [2, 1, "suis allé(e) = I went"], [3, 3, "allait = he/she was going"], [4, 1, "irai = I will go"], [5, 4, "allons aller = we are going to go"],
