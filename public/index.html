@@ -1102,15 +1102,21 @@ function vbvCells(name){var out=[];VROWS.forEach(function(r){var d=vRow(r[0],nam
     var ks=r[0]==="ger"?[0]:r[0]==="impv"?[1,3,4]:d[4]?[2]:[0,1,2,3,4,5];
     ks.forEach(function(k){var f=d[2][k];if(!f)return;var tn=r[0],fr=tn==="ger"?"en "+f.split("/")[0]:spoken(k,f,d[4],tn==="could"?"cond":tn);
       out.push({tn:tn,tname:r[1],k:k,fr:fr,en:enForm(d,tn,k)})})});return out}
-function qVbv(name,R){var cells=vbvCells(name),a=cells[Math.floor(R()*cells.length)],used=[a.fr],dist=[];
+function qVbv(name,R,tn){var cells=vbvCells(name),pick=cells.filter(function(c){return c.tn===tn});if(!pick.length)pick=cells;
+  var a=pick[Math.floor(R()*pick.length)],used=[a.fr],dist=[];
   function fine(c){return used.indexOf(c.fr)<0&&c.en!==a.en}
   // wrong answers: the same verb and person in other tenses first, then any other form of the verb
   shuf(cells.filter(function(c){return c.k===a.k&&c.tn!==a.tn}),R).concat(shuf(cells.slice(),R)).forEach(function(c){if(dist.length<3&&fine(c)){used.push(c.fr);dist.push(c.fr)}});
   var opts=shuf([a.fr].concat(dist),R),b=VB.filter(function(x){return x[0]===name})[0];
   return{t:"vbv",verb:name,eng:b?b[1]:"",tn:a.tn,tname:a.tname,prompt:a.en,say:a.fr,opts:opts,ans:opts.indexOf(a.fr)}}
-function buildVbv(cfg){var R=rng(cfg.seed),names=vbvVerbs(cfg.vb),q=[],order=[];
+// Tenses take turns (a shuffled rotation of all the rows), so impératif and gérondif come up as often as the
+// others even though they have fewer forms. A verb without that tense (pouvoir has no impératif) uses the next one.
+function buildVbv(cfg){var R=rng(cfg.seed),names=vbvVerbs(cfg.vb),order=[],turns=[],ids=VROWS.map(function(r){return r[0]});
   while(order.length<cfg.n)order=order.concat(shuf(names.slice(),R));
-  return order.slice(0,cfg.n).map(function(n){return qVbv(n,R)})}
+  while(turns.length<cfg.n)turns=turns.concat(shuf(ids.slice(),R));
+  return order.slice(0,cfg.n).map(function(n,i){var tn=turns[i],have=vbvCells(n).map(function(c){return c.tn});
+    for(var j=0;have.indexOf(tn)<0&&j<ids.length;j++)tn=ids[(ids.indexOf(tn)+1)%ids.length];
+    return qVbv(n,R,tn)})}
 window.__vbv={build:function(c){return buildQs(c)},cells:function(n){return vbvCells(n)}};  // used by the browser tests
 function buildQs(cfg){if(cfg.kind==="vbv")return buildVbv(cfg);var R=rng(cfg.seed),tns=tensesOf(cfg),pools={},queues={};
   tns.forEach(function(tn){var all=D[tn],pool=all.filter(function(d){return cfg.set==="all"||(cfg.set==="reg")===gReg(tn,d)});pools[tn]=pool.length?pool:all.slice();queues[tn]=[]});
