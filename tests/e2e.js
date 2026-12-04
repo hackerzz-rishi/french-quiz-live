@@ -129,6 +129,9 @@ const mockSpeech = () => {
     ok(await amy.isVisible("#gTense"), "the tense is shown after answering (" + (await amy.textContent("#gTense")) + ")");
     const vq = await host.evaluate(() => { const out = []; for (let s = 1; s <= 300; s++) { const q = window.__vbv.build({ kind: "vbv", vb: "irr", n: 1, seed: s })[0];
       const cells = window.__vbv.cells(q.verb); if (new Set(q.opts).size !== 4 || q.ans < 0 || q.opts.some((o, i) => i !== q.ans && cells.some((c) => c.fr === o && c.en === q.prompt))) out.push(q.verb + ": " + q.prompt); } return out; });
+    const mix = await host.evaluate(() => { let imp = 0, ger = 0; for (let s = 1; s <= 100; s++) { const qs = window.__vbv.build({ kind: "vbv", vb: "irr", n: 10, seed: s });
+      if (qs.some((q) => q.tn === "impv")) imp++; if (qs.some((q) => q.tn === "ger")) ger++; } return { imp, ger }; });
+    ok(mix.imp >= 80 && mix.ger >= 90, "impératif and gérondif come up in nearly every 10-question game (" + mix.imp + "% / " + mix.ger + "%)");
     ok(vq.length === 0, "300 irregular-verb questions: no duplicate or double-correct answers" + (vq.length ? ": " + vq.slice(0, 3).join("; ") : ""));
 
     // ---- listening practice ----
