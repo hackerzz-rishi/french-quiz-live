@@ -664,7 +664,7 @@ function view(){if(MODE==="map"&&!isComp(TN))MODE="quick";if(MODE==="ref"&&TN===
   $("filters").hidden=(MODE==="ref"||MODE==="map");$("psub").hidden=!(isComp(TN)&&MODE==="quick");
 }
 function setMode(m){if(MODE==="speak"&&m!=="speak")sStop();MODE=m;view();if(m==="listen"){SAY.prime();lCheckVoice();if(!L.cur||L.done)lNew();else setTimeout(function(){lPlay(false)},250)}
-  if(m==="speak"){SAY.prime();sCheckMic();if(!SP.cur||SP.done)sNew()}}
+  if(m==="speak"){SAY.prime();CAP.unlock();sCheckMic();if(!SP.cur||SP.done)sNew()}}
 function setSub(s){SUB=s;var ids={form:"uF",aux:"uA",part:"uP"};Object.keys(ids).forEach(function(k){$(ids[k]).className=(k===s?"on":"")});view();pcNew()}
 function setSet(s){set=s;["Irr","Reg","All"].forEach(function(k){$("s"+k).className=(k.toLowerCase()===s?"on":"")});renderGroups();renderChips();renderRef();restart()}
 function setTense(t){TN=t;$("sets").hidden=noSets(t);TENSES.forEach(function(k){$("n"+k[0].toUpperCase()+k.slice(1)).className=(k===t?"on":"")});
@@ -811,7 +811,33 @@ $("la").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefa
    Without Azure, the browser's own speech recognition checks the answer (no pronunciation score). */
 var SDK_URL="https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@1.53.0/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js",
     SDK_SRI="sha384-YG0CfpDhvvBF6YvDNHgeAPtRBdnkEnbLtXyPhAfT+dB7uCoCZgcIruOnhmQhJQqv";
-var AZ=(function(){var tok=null,sdkP=null,active=null;
+/* Audio for Speaking. iPad and iPhone browsers only start the microphone and sound when a tap starts them,
+   so the tap unlocks audio and asks for the mic at once; this page records the mic itself and streams it to Azure. */
+var CAP=(function(){var ctx=null;
+  function unlock(){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;
+    try{if(!ctx||ctx.state==="closed")ctx=new AC();if(ctx.state!=="running"&&ctx.resume)ctx.resume();
+      // older iPads unlock sound only when something plays during the tap: play one silent sample
+      var s=ctx.createBufferSource();s.buffer=ctx.createBuffer(1,1,22050);s.connect(ctx.destination);s.start(0)}catch(e){}
+    return ctx}
+  // call straight from the tap: the mic is requested before any network wait
+  function open(){var c=unlock(),md=navigator.mediaDevices;
+    if(!c||!md||!md.getUserMedia)return Promise.reject(new Error("no_mic"));
+    return md.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(stream){
+      var src=c.createMediaStreamSource(stream),proc=c.createScriptProcessor(4096,1,1),sink=null,q=[],stopped=false,ratio=c.sampleRate/16000,rest=new Float32Array(0);
+      // turn the mic's 44.1/48 kHz float audio into the 16 kHz 16-bit PCM Azure expects
+      proc.onaudioprocess=function(e){if(stopped)return;var inp=e.inputBuffer.getChannelData(0),all=new Float32Array(rest.length+inp.length);all.set(rest);all.set(inp,rest.length);
+        var n=Math.floor(all.length/ratio),out=new Int16Array(n);
+        for(var i=0;i<n;i++){var a=Math.floor(i*ratio),b=Math.min(all.length,Math.floor((i+1)*ratio)),sum=0;for(var j=a;j<b;j++)sum+=all[j];
+          var v=Math.max(-1,Math.min(1,sum/Math.max(1,b-a)));out[i]=v<0?v*0x8000:v*0x7fff}
+        rest=all.slice(Math.floor(n*ratio));
+        if(sink)sink(out.buffer);else if(q.length<60)q.push(out.buffer)};   // keep what was said while Azure was connecting
+      src.connect(proc);proc.connect(c.destination);
+      return{pipe:function(f){sink=f;q.forEach(f);q=[]},
+        close:function(){if(stopped)return;stopped=true;try{proc.disconnect();src.disconnect()}catch(e){}stream.getTracks().forEach(function(t){t.stop()})}}})}
+  function play(buf){var c=unlock();if(!c)return Promise.reject(new Error("no_audio"));
+    return new Promise(function(res,rej){c.decodeAudioData(buf.slice(0),function(ab){var s=c.createBufferSource();s.buffer=ab;s.connect(c.destination);s.onended=function(){res()};s.start(0)},rej)})}
+  return{unlock:unlock,open:open,play:play}})();
+var AZ=(function(){var tok=null,sdkP=null,active=null,voiceCache={};
   function token(){if(tok&&Date.now()<tok.until)return Promise.resolve(tok);
     return fetch("/api/speech/token",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error(r.status===503?"not_configured":"token "+r.status);return r.json()})
       .then(function(j){tok={token:j.token,region:j.region,until:Date.now()+Math.max(30,(j.expiresInSec||540)-30)*1000};return tok})}
@@ -822,47 +848,66 @@ var AZ=(function(){var tok=null,sdkP=null,active=null;
   function cfg(){return Promise.all([sdk(),token()]).then(function(a){return{S:a[0],c:a[0].SpeechConfig.fromAuthorizationToken(a[1].token,a[1].region)}})}
   return{
     available:function(){return token().then(function(){return true},function(){return false})},
-    listen:function(ref,phrases){return cfg().then(function(o){var S=o.S;o.c.speechRecognitionLanguage="fr-FR";
-      var rec=new S.SpeechRecognizer(o.c,S.AudioConfig.fromDefaultMicrophoneInput());
+    prepare:function(){return cfg().then(function(){return true},function(){return false})},   // load the SDK early, so a tap starts at once
+    // mic: an open recording from CAP.open(); its audio is streamed to Azure
+    listen:function(ref,phrases,mic){return cfg().then(function(o){var S=o.S;o.c.speechRecognitionLanguage="fr-FR";
+      // with pronunciation scoring on, Azure ignores pauses and listens ~30 s; end the answer after 1 s of quiet
+      o.c.setProperty(S.PropertyId.Speech_SegmentationSilenceTimeoutMs,"1000");
+      var push=S.AudioInputStream.createPushStream(S.AudioStreamFormat.getWaveFormatPCM(16000,16,1));
+      var rec=new S.SpeechRecognizer(o.c,S.AudioConfig.fromStreamInput(push));
       // nudge the recogniser towards the expected words, so "ils parlent" is not heard as "il parle"
       try{var pl=S.PhraseListGrammar.fromRecognizer(rec);phrases.forEach(function(p){pl.addPhrase(p)})}catch(e){}
       try{new S.PronunciationAssessmentConfig(ref,S.PronunciationAssessmentGradingSystem.HundredMark,S.PronunciationAssessmentGranularity.Word,true).applyTo(rec)}catch(e){}
-      return new Promise(function(res,rej){active=rec;
+      // safety net: after 10 s stop sending audio, so Azure answers with what it heard so far
+      var cap=setTimeout(function(){mic.close();try{push.close()}catch(x){}},10000);
+      function end(){clearTimeout(cap);mic.close();try{push.close()}catch(x){}try{rec.close()}catch(x){}}
+      return new Promise(function(res,rej){active={end:end};
+        mic.pipe(function(b){try{push.write(b)}catch(e){}});
         rec.recognizeOnceAsync(function(r){active=null;var out={text:"",pa:null};
-          if(r.reason===S.ResultReason.Canceled){var cd=S.CancellationDetails.fromResult(r);try{rec.close()}catch(x){}rej(new Error(cd.errorDetails||"canceled"));return}
+          if(r.reason===S.ResultReason.Canceled){var cd=S.CancellationDetails.fromResult(r);end();rej(new Error(cd.errorDetails||"canceled"));return}
           if(r.reason===S.ResultReason.RecognizedSpeech){out.text=r.text;
             try{var p=S.PronunciationAssessmentResult.fromResult(r),dr=p.detailResult||{};
               out.pa={score:p.pronunciationScore,acc:p.accuracyScore,flu:p.fluencyScore,comp:p.completenessScore,
                 words:(dr.Words||[]).map(function(w){var a=w.PronunciationAssessment||{};return{w:w.Word,acc:a.AccuracyScore,err:a.ErrorType}})}}catch(e){}}
-          try{rec.close()}catch(x){}res(out)},
-          function(e){active=null;try{rec.close()}catch(x){}rej(new Error(String(e)))})})})},
-    stop:function(){if(active){try{active.close()}catch(e){}active=null}},
-    say:function(t,slow){return cfg().then(function(o){var S=o.S,syn=new S.SpeechSynthesizer(o.c,S.AudioConfig.fromDefaultSpeakerOutput());
-      var ssml='<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="fr-FR"><voice name="fr-FR-DeniseNeural"><prosody rate="'+(slow?"-40%":"-5%")+'">'+esc(t).replace(/>/g,"&gt;")+"</prosody></voice></speak>";
-      return new Promise(function(res,rej){syn.speakSsmlAsync(ssml,function(r){syn.close();res(r)},function(e){syn.close();rej(e)})})})}}})();
+          end();res(out)},
+          function(e){active=null;end();rej(new Error(String(e)))})})})},
+    stop:function(){if(active){active.end();active=null}},
+    // the voice is fetched as audio and played through the sound unlocked by the tap (works on iPad and iPhone)
+    say:function(t,slow){var k=(slow?"s|":"n|")+t;
+      var got=voiceCache[k]?Promise.resolve(voiceCache[k]):cfg().then(function(o){var S=o.S;
+        o.c.speechSynthesisOutputFormat=S.SpeechSynthesisOutputFormat.Riff24Khz16BitMonoPcm;
+        var syn=new S.SpeechSynthesizer(o.c,null);   // null: give the audio back instead of playing it
+        var ssml='<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="fr-FR"><voice name="fr-FR-DeniseNeural"><prosody rate="'+(slow?"-40%":"-5%")+'">'+esc(t).replace(/>/g,"&gt;")+"</prosody></voice></speak>";
+        return new Promise(function(res,rej){syn.speakSsmlAsync(ssml,function(r){syn.close();
+          if(r.audioData&&r.audioData.byteLength){voiceCache[k]=r.audioData;res(r.audioData)}else rej(new Error(r.errorDetails||"tts"))},function(e){syn.close();rej(new Error(String(e)))})})});
+      return got.then(CAP.play)}}})();
 var WSR=window.SpeechRecognition||window.webkitSpeechRecognition;
-var MIC={engine:null,cur:null,
+var MIC={engine:null,cur:null,pending:null,
   detect:function(){if(MIC.engine)return Promise.resolve(MIC.engine);
     return AZ.available().then(function(ok){MIC.engine=ok?"azure":WSR?"browser":"none";return MIC.engine})},
   browser:function(){return new Promise(function(res,rej){var r=new WSR(),got=false;r.lang="fr-FR";r.maxAlternatives=5;r.interimResults=false;
     r.onresult=function(e){got=true;var a=[];for(var i=0;i<e.results[0].length;i++)a.push(e.results[0][i].transcript);res({text:a[0]||"",alts:a,pa:null})};
     r.onerror=function(e){if(!got){got=true;e.error==="no-speech"?res({text:"",alts:[],pa:null}):rej(new Error(e.error))}};
     r.onend=function(){MIC.cur=null;if(!got)res({text:"",alts:[],pa:null})};MIC.cur=r;r.start()})},
-  listen:function(ref,phrases){return MIC.detect().then(function(e){
-    if(e==="azure")return AZ.listen(ref,phrases).catch(function(err){
+  // call from the tap itself: opens the mic right away when Azure will be used
+  start:function(){var p=null;if(MIC.engine!=="browser"&&MIC.engine!=="none"){p=CAP.open();p.catch(function(){})}else CAP.unlock();MIC.pending=p;return p},
+  listen:function(ref,phrases,micP){return MIC.detect().then(function(e){
+    if(e==="azure"&&micP)return micP.then(function(mic){return AZ.listen(ref,phrases,mic).catch(function(err){mic.close();
       // Azure down or the SDK did not load: carry on with the browser's recogniser
-      if(WSR&&/sdk|token|not_configured|1006|websocket|network/i.test(err.message)){MIC.engine="browser";return MIC.browser()}throw err});
-    if(e==="browser")return MIC.browser();
+      if(WSR&&/sdk|token|not_configured|1006|websocket|network/i.test(err.message)){MIC.engine="browser";return MIC.browser()}throw err})});
+    if(micP)micP.then(function(m){m.close()},function(){});
+    if(e==="browser"||(e==="azure"&&WSR))return MIC.browser();
     throw new Error("no_mic")})},
-  stop:function(){AZ.stop();if(MIC.cur){try{MIC.cur.abort()}catch(e){}MIC.cur=null}}};
-window.MIC=MIC;window.AZ=AZ;
-function sSay(t,slow){SAY.prime();if(MIC.engine==="azure")AZ.say(t,slow).catch(function(){SAY.say(t,slow)});else SAY.say(t,slow)}
+  stop:function(){AZ.stop();if(MIC.pending){MIC.pending.then(function(m){m.close()},function(){});MIC.pending=null}
+    if(MIC.cur){try{MIC.cur.abort()}catch(e){}MIC.cur=null}}};
+window.MIC=MIC;window.AZ=AZ;window.CAP=CAP;
+function sSay(t,slow){SAY.prime();CAP.unlock();if(MIC.engine==="azure")AZ.say(t,slow).catch(function(){SAY.say(t,slow)});else SAY.say(t,slow)}
 // compare what was heard with the answer: no accents, punctuation or capitals; elle/on count as il, elles as ils
 function sNorm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’‘`]/g,"'").replace(/[-‐‑]/g," ")
   .replace(/[^a-z'œæ ]+/g," ").replace(/'\s+/g,"'").replace(/\b(elle|on)\b/g,"il").replace(/\belles\b/g,"ils").replace(/\s+/g," ").trim()}
 var SP={kind:"conj",cur:null,done:false,busy:false,n:0,s:0,t:0,k:0,b:0};
 function sUpd(){$("ss").textContent=SP.s;$("stt").textContent=SP.t;$("sk").textContent=SP.k;$("sb").textContent=SP.b}
-function setSK(k){SP.kind=k;[["conj","skConj"],["en","skEn"],["rep","skRep"]].forEach(function(x){$(x[1]).className=(x[0]===k?"on":"")});sNew()}
+function setSK(k){CAP.unlock();SP.kind=k;[["conj","skConj"],["en","skEn"],["rep","skRep"]].forEach(function(x){$(x[1]).className=(x[0]===k?"on":"")});sNew()}
 // every accepted spoken answer: "je suis allé" and "je suis allée" are both fine
 function sExp(){var c=SP.cur;if(!c)return[];var d=DS()[c.v];
   return d[2][c.p].split("/").map(function(w){return spoken(c.p,w,d[4])}).filter(function(x,i,a){return x&&a.indexOf(x)===i})}
@@ -877,7 +922,7 @@ function sCheckMic(){var w=$("swarn"),h=$("shint");
   if(!window.isSecureContext){w.hidden=false;w.textContent="The microphone only works on a secure (https) address.";return}
   MIC.detect().then(function(e){
     if(e==="none"){w.hidden=false;w.textContent="This browser cannot listen. Try Chrome or Edge, or Safari on iPhone.";return}
-    w.hidden=true;if(e==="browser")h.textContent="Tap 🎤, say the whole form with its pronoun, then pause. (Pronunciation scores need the Azure speech service, which is not available right now; your answers are still checked.)"})}
+    w.hidden=true;if(e==="azure")AZ.prepare();if(e==="browser")h.textContent="Tap 🎤, say the whole form with its pronoun, then pause. (Pronunciation scores need the Azure speech service, which is not available right now; your answers are still checked.)"})}
 function sNew(quiet){sStop();var o=draw("speak-"+SP.kind,true);SP.done=false;SP.n++;
   $("sfb").textContent="";$("sfb").className="fb";$("sshow").textContent="";$("sscore").innerHTML="";$("sskip").textContent="Skip";
   $("shear").hidden=$("sslow").hidden=SP.kind!=="rep";
@@ -895,14 +940,15 @@ function sScore(pa){if(!pa||pa.score==null)return"";var c=function(v){return v>=
     '<div class="pwords">'+(pa.words||[]).map(function(w){var miss=w.err==="Omission",k=miss||w.err==="Insertion"?"bad":c(w.acc);
       return'<span class="'+k+'" title="'+esc(w.err||"")+'">'+esc(w.w)+" <small>"+(miss?"missed":w.err==="Insertion"?"extra":r(w.acc))+"</small></span>"}).join("")+"</div>"+
     '<p class="hint">Green = clear, amber = nearly, red = practise this word. Tap ▶ to hear it again.</p>'}
-function sMicErr(e){var m=String(e&&e.message||e);
-  if(/NotAllowed|not-allowed|Permission|denied|service-not-allowed/i.test(m))return"The microphone is blocked. Allow the microphone for this site (the 🔒 or ⓘ icon next to the address), then tap 🎤 again.";
+function sMicErr(e){var m=String(e&&((e.name&&e.name!=="Error"?e.name+": ":"")+(e.message||""))||e);
+  if(/NotAllowed|not.allowed|Permission|denied/i.test(m))return"The microphone is blocked. Allow it for this site, then tap 🎤 again. iPad/iPhone Safari: tap aA (or ⋯) in the address bar → Website Settings → Microphone → Allow. Other browsers: the 🔒 or ⓘ icon next to the address.";
   if(/no_mic|NotFound|audio-capture/i.test(m))return"No microphone was found on this device.";
   if(/network|1006|websocket/i.test(m))return"Couldn't reach the speech service. Check your internet connection and try again.";
   return"Couldn't listen ("+m.slice(0,80)+"). Tap 🎤 to try again."}
 function sMic(){if(!SP.cur)return;if(SP.busy){sStop();$("sfb").className="fb";$("sfb").textContent="Stopped. Tap 🎤 when you're ready.";return}
+  var micP=MIC.start();   // first thing in the tap: iPad/iPhone only allow the mic and sound to start here
   SAY.prime();var n=++SP.n,exp=sExp(),first=!SP.done;sBusy(true);$("sfb").className="fb";$("sfb").textContent="Listening… speak now.";
-  MIC.listen(exp[0],exp).then(function(r){if(n!==SP.n)return;sBusy(false);
+  MIC.listen(exp[0],exp,micP).then(function(r){if(n!==SP.n)return;sBusy(false);
     if(!r||!r.text){$("sfb").className="fb bad";$("sfb").textContent="I didn't hear anything. Tap 🎤 and speak a little louder.";return}
     var ok=sOk(r,exp);
     if(first){SP.done=true;SP.t++;if(ok){SP.s++;SP.k++;if(SP.k>SP.b)SP.b=SP.k}else SP.k=0;sUpd();$("sskip").textContent="Next";
