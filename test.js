@@ -45,6 +45,10 @@ const create = async () => (await (await fetch("http://localhost:3917/api/games"
   a.close(); await wait(200);
   ok(b.last.length === 1, "peer removed on disconnect");
   const res = await fetch("http://localhost:3917/healthz"); ok((await res.text()) === "ok", "healthz");
+  const savedKey = process.env.AZURE_SPEECH_KEY; delete process.env.AZURE_SPEECH_KEY;
+  const tk = await fetch("http://localhost:3917/api/speech/token");
+  ok(tk.status === 503 && (await tk.json()).error === "not_configured", "speech token says not_configured without a key");
+  if (savedKey !== undefined) process.env.AZURE_SPEECH_KEY = savedKey;
   const idx = await (await fetch("http://localhost:3917/")).text(); ok(idx.includes("Play with friends"), "page served");
   b.close(); c.close(); server.close(); setTimeout(() => process.exit(), 100);
 })();

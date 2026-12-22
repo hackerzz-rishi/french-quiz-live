@@ -48,6 +48,38 @@ app.get("/api/games/:code", (req, res) => {
   if (!CODE_RE.test(code) || !games.has(code)) return res.status(404).json({ error: "not_found" });
   res.set("Cache-Control", "no-store").json({ code, players: members(code).length });
 });
+// ---- Azure Speech: the browser gets a short-lived token, never the key ----
+// Set AZURE_SPEECH_KEY and AZURE_SPEECH_REGION (e.g. centralindia) on the host.
+app.set("trust proxy", 1); // Render sits behind one proxy; gives the real visitor IP for the limit below
+const TOKEN_TTL_MS = 9 * 60 * 1000;      // Azure tokens last 10 minutes; reuse one for 9
+const TOKEN_LIMIT_PER_MIN = 20;          // token requests per visitor per minute
+let speechToken = null;                  // { token, region, at }
+const tokenHits = new Map();             // ip -> count in the current minute
+setInterval(() => tokenHits.clear(), 60000).unref();
+app.get("/api/speech/token", async (req, res) => {
+  res.set("Cache-Control", "no-store");
+  const key = (process.env.AZURE_SPEECH_KEY || "").trim();
+  const region = (process.env.AZURE_SPEECH_REGION || "").trim().toLowerCase();
+  if (!key || !/^[a-z0-9]+$/.test(region)) return res.status(503).json({ error: "not_configured" });
+  const hits = (tokenHits.get(req.ip) || 0) + 1;
+  tokenHits.set(req.ip, hits);
+  if (hits > TOKEN_LIMIT_PER_MIN) return res.status(429).json({ error: "slow_down" });
+  try {
+    if (!speechToken || speechToken.region !== region || Date.now() - speechToken.at > TOKEN_TTL_MS) {
+      const r = await fetch("https://" + region + ".api.cognitive.microsoft.com/sts/v1.0/issueToken", {
+        method: "POST", headers: { "Ocp-Apim-Subscription-Key": key, "Content-Length": "0" }, signal: AbortSignal.timeout(8000),
+      });
+      if (!r.ok) throw new Error("Azure answered " + r.status);
+      speechToken = { token: await r.text(), region, at: Date.now() };
+    }
+    const left = Math.floor((TOKEN_TTL_MS - (Date.now() - speechToken.at)) / 1000);
+    res.json({ token: speechToken.token, region, expiresInSec: Math.max(60, left) });
+  } catch (e) {
+    console.error("speech token failed:", e.message);
+    res.status(502).json({ error: "token_failed" });
+  }
+});
+
 app.use(express.static(path.join(__dirname, "public"), { maxAge: "5m" }));
 
 const server = http.createServer(app);

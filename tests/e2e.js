@@ -270,6 +270,50 @@ const mockSpeech = () => {
     ok(await p.evaluate(() => document.querySelector("#vt tr:nth-child(2) td .fr").classList.contains("shown")), "tapping a box reveals it");
     await p.uncheck("#vHide"); await p.click("#aPrac");
 
+    // ---- speaking practice (the microphone is replaced by a stub that "hears" a given sentence) ----
+    await p.click("#nFut"); await p.click("#tSpeak");
+    ok(await p.isVisible("#speak") && !(await p.isVisible("#listen")), "speaking practice opens");
+    ok(/futur simple/i.test(await p.textContent("#sq")) && (await p.textContent("#se")).includes("…"), "say-the-form prompt names the tense and the person");
+    const hearAs = (text, pa) => p.evaluate(([t, a]) => { MIC.listen = () => Promise.resolve({ text: t, pa: a }); }, [text, pa || null]);
+    let exp = await p.evaluate(() => sExp());
+    ok(exp.length > 0 && !exp.some((x) => /undefined/.test(x)), "expected spoken answer is built (" + exp.join(" / ") + ")");
+    await hearAs(exp[0].charAt(0).toUpperCase() + exp[0].slice(1) + ".", { score: 86, acc: 90, flu: 80, comp: 100, words: exp[0].split(" ").map((w) => ({ w, acc: 90, err: "None" })) });
+    await p.click("#smic");
+    await p.waitForFunction(() => /Correct/.test(document.getElementById("sfb").textContent));
+    ok((await p.textContent("#ss")) === "1" && (await p.textContent("#stt")) === "1", "saying the right form (capitals and full stop ignored) scores a point");
+    ok(await p.isVisible(".pscore") && (await p.locator(".pwords span").count()) === exp[0].split(" ").length, "pronunciation score and word-by-word colours are shown");
+    ok((await p.textContent("#sskip")) === "Next" && (await p.textContent("#smic")).includes("Try again"), "after answering: Next, and the mic offers a practice try");
+    await p.click("#sskip");
+    await hearAs("Je mange une pomme.");
+    await p.click("#smic");
+    await p.waitForFunction(() => /Not quite/.test(document.getElementById("sfb").textContent));
+    ok((await p.textContent("#ss")) === "1" && (await p.textContent("#stt")) === "2" && (await p.textContent("#sk")) === "0", "a wrong sentence is marked wrong and breaks the streak");
+    ok((await p.textContent("#sshow")).includes("Answer:"), "the right answer is shown after a wrong try");
+    // homophones: Azure's word-by-word check accepts "ils parlent" even if the text came back as "il parle"
+    await p.click("#sskip");
+    exp = await p.evaluate(() => sExp());
+    await hearAs("Quelque chose d'autre", { score: 80, acc: 85, flu: 75, comp: 100, words: exp[0].split(" ").map((w) => ({ w, acc: 85, err: "None" })) });
+    await p.click("#smic");
+    await p.waitForFunction(() => /Correct|Not quite/.test(document.getElementById("sfb").textContent));
+    ok(/Correct/.test(await p.textContent("#sfb")), "a clean word-by-word pronunciation result counts as correct");
+    const elle = await p.evaluate(() => sNorm("Elle ira.") === sNorm("il ira") && sNorm("Elles iront !") === sNorm("ils iront") && sNorm("J’ irai") === sNorm("j'irai"));
+    ok(elle, "elle/elles count as il/ils, and apostrophes and punctuation are ignored");
+    await p.click("#skEn");
+    ok(/ will /.test(await p.textContent("#sv")) && !(await p.isVisible("#shear")), "English prompt (future: 'will') and no answer button before answering");
+    await p.click("#skRep");
+    await p.waitForTimeout(400);
+    ok((await lastSaid(p)) === (await p.textContent("#sv")) && (await p.isVisible("#shear")), "repeat-after-me reads the sentence aloud");
+    await p.click("#nImpv");
+    exp = await p.evaluate(() => sExp());
+    ok(exp.every((x) => !/^(tu|nous|vous) /.test(x)), "impératif answers have no pronoun (" + exp.join(" / ") + ")");
+    await p.click("#nGer"); await p.click("#skConj");
+    exp = await p.evaluate(() => sExp());
+    await hearAs(exp[0].replace(/^en /, ""));
+    await p.click("#smic");
+    await p.waitForFunction(() => /Correct|Not quite/.test(document.getElementById("sfb").textContent));
+    ok(/Correct/.test(await p.textContent("#sfb")), "gérondif: the answer is accepted with or without 'en'");
+    await p.click("#tQuick"); await p.click("#nPres");
+
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {
     console.log("FAIL " + e.message); failed++;
