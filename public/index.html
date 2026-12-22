@@ -841,13 +841,15 @@ var AZ=(function(){var tok=null,sdkP=null,active=null,voiceCache={};
   function token(){if(tok&&Date.now()<tok.until)return Promise.resolve(tok);
     return fetch("/api/speech/token",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error(r.status===503?"not_configured":"token "+r.status);return r.json()})
       .then(function(j){tok={token:j.token,region:j.region,until:Date.now()+Math.max(30,(j.expiresInSec||540)-30)*1000};return tok})}
+  // singleton: one script tag and one promise per page, shared by every caller; a failed load may be retried
   function sdk(){if(window.SpeechSDK)return Promise.resolve(window.SpeechSDK);
     if(!sdkP)sdkP=new Promise(function(res,rej){var s=document.createElement("script");s.src=SDK_URL;s.integrity=SDK_SRI;s.crossOrigin="anonymous";s.async=true;
-      s.onload=function(){window.SpeechSDK?res(window.SpeechSDK):rej(new Error("sdk"))};s.onerror=function(){sdkP=null;rej(new Error("sdk"))};document.head.appendChild(s)});
+      s.onload=function(){if(window.SpeechSDK)res(window.SpeechSDK);else{sdkP=null;s.remove();rej(new Error("sdk"))}};s.onerror=function(){sdkP=null;s.remove();rej(new Error("sdk"))};document.head.appendChild(s)});
     return sdkP}
   function cfg(){return Promise.all([sdk(),token()]).then(function(a){return{S:a[0],c:a[0].SpeechConfig.fromAuthorizationToken(a[1].token,a[1].region)}})}
   return{
     available:function(){return token().then(function(){return true},function(){return false})},
+    preload:function(){return sdk().then(function(){return true},function(){return false})},   // SDK only, no token: used at page launch
     prepare:function(){return cfg().then(function(){return true},function(){return false})},   // load the SDK early, so a tap starts at once
     // mic: an open recording from CAP.open(); its audio is streamed to Azure
     listen:function(ref,phrases,mic){return cfg().then(function(o){var S=o.S;o.c.speechRecognitionLanguage="fr-FR";
@@ -901,6 +903,8 @@ var MIC={engine:null,cur:null,pending:null,
   stop:function(){AZ.stop();if(MIC.pending){MIC.pending.then(function(m){m.close()},function(){});MIC.pending=null}
     if(MIC.cur){try{MIC.cur.abort()}catch(e){}MIC.cur=null}}};
 window.MIC=MIC;window.AZ=AZ;window.CAP=CAP;
+// load the SDK at launch, once the quiz itself is on screen. The token waits for Speaking: it expires after 10 minutes
+if(document.readyState==="complete")AZ.preload();else window.addEventListener("load",function(){AZ.preload()});
 function sSay(t,slow){SAY.prime();CAP.unlock();if(MIC.engine==="azure")AZ.say(t,slow).catch(function(){SAY.say(t,slow)});else SAY.say(t,slow)}
 // compare what was heard with the answer: no accents, punctuation or capitals; elle/on count as il, elles as ils
 function sNorm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’‘`]/g,"'").replace(/[-‐‑]/g," ")

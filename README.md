@@ -46,7 +46,7 @@ Set these environment variables on the host (Render → Environment):
 
 Get the key with `az cognitiveservices account keys list -n speech-learn-french -g rg-learn-french --query key1 -o tsv`.
 Without them, Speaking still works in browsers with built-in speech recognition (Chrome, Edge, Safari), without pronunciation scores.
-The Speech SDK is loaded from jsDelivr (pinned version with an integrity hash) only when Speaking is used.
+The Speech SDK is loaded from jsDelivr (pinned version with an integrity hash) once per page, right after the page launches; the token is fetched when Speaking is opened.
 
 ## Tenses
 Nine tenses, each with regular and irregular verb groups, a cheat sheet, and a **💡 Rules and memory trick** box

@@ -271,6 +271,10 @@ const mockSpeech = () => {
     await p.uncheck("#vHide"); await p.click("#aPrac");
 
     // ---- speaking practice (the microphone is replaced by a stub that "hears" a given sentence) ----
+    const sdkTags = () => p.evaluate(() => document.querySelectorAll('script[src*="cognitiveservices-speech-sdk"]').length);
+    await p.waitForFunction(() => !!window.SpeechSDK, null, { timeout: 30000 });
+    ok((await sdkTags()) === 1, "speech SDK is loaded at page launch, before Speaking is opened");
+    ok(await p.evaluate(async () => { const a = window.SpeechSDK; await Promise.all([AZ.preload(), AZ.preload(), AZ.prepare()]); return a === window.SpeechSDK; }) && (await sdkTags()) === 1, "speech SDK is a singleton: later calls reuse it");
     await p.click("#nFut"); await p.click("#tSpeak");
     ok(await p.isVisible("#speak") && !(await p.isVisible("#listen")), "speaking practice opens");
     ok(/futur simple/i.test(await p.textContent("#sq")) && (await p.textContent("#se")).includes("…"), "say-the-form prompt names the tense and the person");
