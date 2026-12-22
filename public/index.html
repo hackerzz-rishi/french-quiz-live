@@ -120,6 +120,16 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 .bigcode{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:2rem;letter-spacing:.18em;font-weight:700;margin:2px 0 6px;user-select:all}
 .or{text-align:center;color:var(--muted);font-size:.9rem;margin:16px 0 8px}
 .banner.bad{background:var(--badbg);border-color:var(--bad);color:var(--bad)}
+#smic.rec{background:var(--bad);color:#fff;border-color:var(--bad)}
+.pscore{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:.9rem;color:var(--muted);margin:8px 0 4px}
+.pscore b{color:var(--ink)}
+.pscore .ok b{color:var(--ok)}.pscore .mid b{color:#a16207}.pscore .bad b{color:var(--bad)}
+.pwords{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.pwords span{border:1px solid var(--line);border-radius:6px;padding:3px 8px;font-weight:600}
+.pwords small{font-weight:400;opacity:.8}
+.pwords .ok{background:var(--okbg);color:var(--ok);border-color:var(--ok)}
+.pwords .mid{background:#fef3c7;color:#854d0e;border-color:#d97706}
+.pwords .bad{background:var(--badbg);color:var(--bad);border-color:var(--bad)}
 </style>
 </head>
 <body>
@@ -150,6 +160,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
   <button id="tFr2en" onclick="setMode('fr2en')">French → English</button>
   <button id="tEn2fr" onclick="setMode('en2fr')">English → French</button>
   <button id="tListen" onclick="setMode('listen')">🎧 Listening</button>
+  <button id="tSpeak" onclick="setMode('speak')">🎤 Speaking</button>
   <button id="tRef" onclick="setMode('ref')">Cheat sheet</button>
   <button id="tMap" onclick="setMode('map')" hidden>Memory map</button>
 </div>
@@ -219,6 +230,25 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
   <div class="row"><button class="primary" id="lcb" onclick="lCheck()">Check</button><button id="lskip" onclick="lSkip()">Skip</button></div>
   <p class="hint" id="lhint">Nothing is written down until you answer, just like in class. Press ▶ as many times as you like.</p>
   <p class="fb bad" id="lwarn" hidden></p>
+</section>
+
+<section id="speak" class="card" hidden>
+  <div class="stats"><span>Score <b id="ss">0</b>/<b id="stt">0</b></span><span>Streak <b id="sk">0</b></span><span>Best <b id="sb">0</b></span></div>
+  <div class="tabs" id="ssub">
+    <button id="skConj" class="on" onclick="setSK('conj')">Say the form</button>
+    <button id="skEn" onclick="setSK('en')">English → say it</button>
+    <button id="skRep" onclick="setSK('rep')">Repeat after me</button>
+  </div>
+  <p class="q" id="sq"></p>
+  <p class="verb sm" id="sv"></p>
+  <p class="eng" id="se"></p>
+  <div class="play"><button class="big" id="smic" onclick="sMic()">🎤 Speak</button><button id="shear" onclick="sHear(false)">▶ Hear it</button><button id="sslow" onclick="sHear(true)">🐢 Slow</button></div>
+  <div class="fb" id="sfb" aria-live="polite"></div>
+  <p class="heard" id="sshow"></p>
+  <div id="sscore"></div>
+  <div class="row"><button class="primary" id="sskip" onclick="sSkip()">Skip</button></div>
+  <p class="hint" id="shint">Tap 🎤, say the whole form with its pronoun (for example “nous allons”), then pause. After answering you can tap 🎤 again to practise; only the first try is scored.</p>
+  <p class="fb bad" id="swarn" hidden></p>
 </section>
 
 <section id="pc" class="card" hidden>
@@ -624,16 +654,17 @@ function renderChips(){var c=$("chips");c.innerHTML="";
     b.onclick=function(){S()[i]=!S()[i];renderChips();restart()};c.appendChild(b)})}
 function selAll(x){var old=S();SEL[TN]=DS().map(function(d,i){return visible(i)?x:old[i]});renderChips();restart()}
 function selGroup(g){var old=S();SEL[TN]=DS().map(function(d,i){return visible(i)?d[3]===g:old[i]});renderChips();restart()}
-function restart(){newQuick();newTable();newF();newE();pcNew();lNew(true)}
+function restart(){newQuick();newTable();newF();newE();pcNew();lNew(true);sNew(true)}
 
 /* ---------- Navigation ---------- */
 function view(){if(MODE==="map"&&!isComp(TN))MODE="quick";if(MODE==="ref"&&TN==="past")MODE="map";$("tRef").hidden=(TN==="past");var sec=MODE;if(MODE==="quick"&&isComp(TN)&&SUB!=="form")sec="pc";
-  ["quick","table","fr2en","en2fr","listen","pc","ref","map"].forEach(function(k){$(k).hidden=(k!==sec)});
-  ["quick","table","fr2en","en2fr","listen","ref","map"].forEach(function(k){$("t"+k[0].toUpperCase()+k.slice(1)).className=(k===MODE?"on":"")});
+  ["quick","table","fr2en","en2fr","listen","speak","pc","ref","map"].forEach(function(k){$(k).hidden=(k!==sec)});
+  ["quick","table","fr2en","en2fr","listen","speak","ref","map"].forEach(function(k){$("t"+k[0].toUpperCase()+k.slice(1)).className=(k===MODE?"on":"")});
   $("tMap").hidden=!isComp(TN);
   $("filters").hidden=(MODE==="ref"||MODE==="map");$("psub").hidden=!(isComp(TN)&&MODE==="quick");
 }
-function setMode(m){MODE=m;view();if(m==="listen"){SAY.prime();lCheckVoice();if(!L.cur||L.done)lNew();else setTimeout(function(){lPlay(false)},250)}}
+function setMode(m){if(MODE==="speak"&&m!=="speak")sStop();MODE=m;view();if(m==="listen"){SAY.prime();lCheckVoice();if(!L.cur||L.done)lNew();else setTimeout(function(){lPlay(false)},250)}
+  if(m==="speak"){SAY.prime();sCheckMic();if(!SP.cur||SP.done)sNew()}}
 function setSub(s){SUB=s;var ids={form:"uF",aux:"uA",part:"uP"};Object.keys(ids).forEach(function(k){$(ids[k]).className=(k===s?"on":"")});view();pcNew()}
 function setSet(s){set=s;["Irr","Reg","All"].forEach(function(k){$("s"+k).className=(k.toLowerCase()===s?"on":"")});renderGroups();renderChips();renderRef();restart()}
 function setTense(t){TN=t;$("sets").hidden=noSets(t);TENSES.forEach(function(k){$("n"+k[0].toUpperCase()+k.slice(1)).className=(k===t?"on":"")});
@@ -774,6 +805,114 @@ function lCheck(){if(!L.cur)return;if(L.done){lNew();return}var a=$("la"),v=a.va
   a.className=ok?"ok":"bad";lReveal(ok,ok?"Correct!":"Not quite. The answer is:")}
 function lSkip(){if(!L.cur)return;if(!L.done){L.t++;L.k=0;lUpd()}lNew()}
 $("la").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();lCheck()}});
+
+/* ---------- Speaking (Azure Speech: hears you, checks the form, scores pronunciation) ----------
+   The server hands out a short-lived token (/api/speech/token); the key never reaches the browser.
+   Without Azure, the browser's own speech recognition checks the answer (no pronunciation score). */
+var SDK_URL="https://cdn.jsdelivr.net/npm/microsoft-cognitiveservices-speech-sdk@1.53.0/distrib/browser/microsoft.cognitiveservices.speech.sdk.bundle-min.js",
+    SDK_SRI="sha384-YG0CfpDhvvBF6YvDNHgeAPtRBdnkEnbLtXyPhAfT+dB7uCoCZgcIruOnhmQhJQqv";
+var AZ=(function(){var tok=null,sdkP=null,active=null;
+  function token(){if(tok&&Date.now()<tok.until)return Promise.resolve(tok);
+    return fetch("/api/speech/token",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error(r.status===503?"not_configured":"token "+r.status);return r.json()})
+      .then(function(j){tok={token:j.token,region:j.region,until:Date.now()+Math.max(30,(j.expiresInSec||540)-30)*1000};return tok})}
+  function sdk(){if(window.SpeechSDK)return Promise.resolve(window.SpeechSDK);
+    if(!sdkP)sdkP=new Promise(function(res,rej){var s=document.createElement("script");s.src=SDK_URL;s.integrity=SDK_SRI;s.crossOrigin="anonymous";s.async=true;
+      s.onload=function(){window.SpeechSDK?res(window.SpeechSDK):rej(new Error("sdk"))};s.onerror=function(){sdkP=null;rej(new Error("sdk"))};document.head.appendChild(s)});
+    return sdkP}
+  function cfg(){return Promise.all([sdk(),token()]).then(function(a){return{S:a[0],c:a[0].SpeechConfig.fromAuthorizationToken(a[1].token,a[1].region)}})}
+  return{
+    available:function(){return token().then(function(){return true},function(){return false})},
+    listen:function(ref,phrases){return cfg().then(function(o){var S=o.S;o.c.speechRecognitionLanguage="fr-FR";
+      var rec=new S.SpeechRecognizer(o.c,S.AudioConfig.fromDefaultMicrophoneInput());
+      // nudge the recogniser towards the expected words, so "ils parlent" is not heard as "il parle"
+      try{var pl=S.PhraseListGrammar.fromRecognizer(rec);phrases.forEach(function(p){pl.addPhrase(p)})}catch(e){}
+      try{new S.PronunciationAssessmentConfig(ref,S.PronunciationAssessmentGradingSystem.HundredMark,S.PronunciationAssessmentGranularity.Word,true).applyTo(rec)}catch(e){}
+      return new Promise(function(res,rej){active=rec;
+        rec.recognizeOnceAsync(function(r){active=null;var out={text:"",pa:null};
+          if(r.reason===S.ResultReason.Canceled){var cd=S.CancellationDetails.fromResult(r);try{rec.close()}catch(x){}rej(new Error(cd.errorDetails||"canceled"));return}
+          if(r.reason===S.ResultReason.RecognizedSpeech){out.text=r.text;
+            try{var p=S.PronunciationAssessmentResult.fromResult(r),dr=p.detailResult||{};
+              out.pa={score:p.pronunciationScore,acc:p.accuracyScore,flu:p.fluencyScore,comp:p.completenessScore,
+                words:(dr.Words||[]).map(function(w){var a=w.PronunciationAssessment||{};return{w:w.Word,acc:a.AccuracyScore,err:a.ErrorType}})}}catch(e){}}
+          try{rec.close()}catch(x){}res(out)},
+          function(e){active=null;try{rec.close()}catch(x){}rej(new Error(String(e)))})})})},
+    stop:function(){if(active){try{active.close()}catch(e){}active=null}},
+    say:function(t,slow){return cfg().then(function(o){var S=o.S,syn=new S.SpeechSynthesizer(o.c,S.AudioConfig.fromDefaultSpeakerOutput());
+      var ssml='<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="fr-FR"><voice name="fr-FR-DeniseNeural"><prosody rate="'+(slow?"-40%":"-5%")+'">'+esc(t).replace(/>/g,"&gt;")+"</prosody></voice></speak>";
+      return new Promise(function(res,rej){syn.speakSsmlAsync(ssml,function(r){syn.close();res(r)},function(e){syn.close();rej(e)})})})}}})();
+var WSR=window.SpeechRecognition||window.webkitSpeechRecognition;
+var MIC={engine:null,cur:null,
+  detect:function(){if(MIC.engine)return Promise.resolve(MIC.engine);
+    return AZ.available().then(function(ok){MIC.engine=ok?"azure":WSR?"browser":"none";return MIC.engine})},
+  browser:function(){return new Promise(function(res,rej){var r=new WSR(),got=false;r.lang="fr-FR";r.maxAlternatives=5;r.interimResults=false;
+    r.onresult=function(e){got=true;var a=[];for(var i=0;i<e.results[0].length;i++)a.push(e.results[0][i].transcript);res({text:a[0]||"",alts:a,pa:null})};
+    r.onerror=function(e){if(!got){got=true;e.error==="no-speech"?res({text:"",alts:[],pa:null}):rej(new Error(e.error))}};
+    r.onend=function(){MIC.cur=null;if(!got)res({text:"",alts:[],pa:null})};MIC.cur=r;r.start()})},
+  listen:function(ref,phrases){return MIC.detect().then(function(e){
+    if(e==="azure")return AZ.listen(ref,phrases).catch(function(err){
+      // Azure down or the SDK did not load: carry on with the browser's recogniser
+      if(WSR&&/sdk|token|not_configured|1006|websocket|network/i.test(err.message)){MIC.engine="browser";return MIC.browser()}throw err});
+    if(e==="browser")return MIC.browser();
+    throw new Error("no_mic")})},
+  stop:function(){AZ.stop();if(MIC.cur){try{MIC.cur.abort()}catch(e){}MIC.cur=null}}};
+window.MIC=MIC;window.AZ=AZ;
+function sSay(t,slow){SAY.prime();if(MIC.engine==="azure")AZ.say(t,slow).catch(function(){SAY.say(t,slow)});else SAY.say(t,slow)}
+// compare what was heard with the answer: no accents, punctuation or capitals; elle/on count as il, elles as ils
+function sNorm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’‘`]/g,"'").replace(/[-‐‑]/g," ")
+  .replace(/[^a-z'œæ ]+/g," ").replace(/'\s+/g,"'").replace(/\b(elle|on)\b/g,"il").replace(/\belles\b/g,"ils").replace(/\s+/g," ").trim()}
+var SP={kind:"conj",cur:null,done:false,busy:false,n:0,s:0,t:0,k:0,b:0};
+function sUpd(){$("ss").textContent=SP.s;$("stt").textContent=SP.t;$("sk").textContent=SP.k;$("sb").textContent=SP.b}
+function setSK(k){SP.kind=k;[["conj","skConj"],["en","skEn"],["rep","skRep"]].forEach(function(x){$(x[1]).className=(x[0]===k?"on":"")});sNew()}
+// every accepted spoken answer: "je suis allé" and "je suis allée" are both fine
+function sExp(){var c=SP.cur;if(!c)return[];var d=DS()[c.v];
+  return d[2][c.p].split("/").map(function(w){return spoken(c.p,w,d[4])}).filter(function(x,i,a){return x&&a.indexOf(x)===i})}
+function sOk(r,exp){var heard=[r.text].concat(r.alts||[]).map(sNorm),want=exp.map(sNorm);
+  if(TN==="ger")want=want.concat(want.map(function(w){return w.replace(/^en /,"")}));
+  if(heard.some(function(h){return want.indexOf(h)>-1}))return true;
+  // Azure compared the speech with the answer word by word: every word present and recognised
+  var pa=r.pa;return!!(pa&&pa.words&&pa.words.length&&pa.words.every(function(w){return!w.err||w.err==="None"})&&pa.comp>=95&&pa.score>=50)}
+function sBusy(on){SP.busy=on;var b=$("smic");b.className=on?"big rec":"big";b.textContent=on?"● Listening… tap to stop":(SP.done?"🎤 Try again":"🎤 Speak")}
+function sStop(){if(SP.busy){MIC.stop();SP.n++;sBusy(false)}}
+function sCheckMic(){var w=$("swarn"),h=$("shint");
+  if(!window.isSecureContext){w.hidden=false;w.textContent="The microphone only works on a secure (https) address.";return}
+  MIC.detect().then(function(e){
+    if(e==="none"){w.hidden=false;w.textContent="This browser cannot listen. Try Chrome or Edge, or Safari on iPhone.";return}
+    w.hidden=true;if(e==="browser")h.textContent="Tap 🎤, say the whole form with its pronoun, then pause. (Pronunciation scores need the Azure speech service, which is not available right now; your answers are still checked.)"})}
+function sNew(quiet){sStop();var o=draw("speak-"+SP.kind,true);SP.done=false;SP.n++;
+  $("sfb").textContent="";$("sfb").className="fb";$("sshow").textContent="";$("sscore").innerHTML="";$("sskip").textContent="Skip";
+  $("shear").hidden=$("sslow").hidden=SP.kind!=="rep";
+  if(o===null){SP.cur=null;$("sq").textContent="Pick at least one verb above.";$("sv").textContent="";$("se").textContent="";sBusy(false);return}
+  if(WRAP){roundMsg("sfb","Round complete: "+SP.s+"/"+SP.t+". Starting a new round.");SP.s=0;SP.t=0;SP.k=0;sUpd()}
+  SP.cur={v:o.v,p:o.p};var d=DS()[o.v],tname=(TRICK[TN]||{}).name||TN,who=TN==="impv"||TN==="ger"?plabel(o.p,d[4]):pron(o.p,d[2][o.p],d[4]).trim();
+  if(SP.kind==="conj"){$("sq").innerHTML="Say it out loud in the <b>"+esc(tname)+"</b>, with its pronoun:";$("sv").textContent=d[0];$("se").innerHTML=esc(d[1])+" · <b>"+esc(who)+"</b> …"}
+  else if(SP.kind==="en"){$("sq").innerHTML="Say it in French (<b>"+esc(tname)+"</b>):";$("sv").textContent=enForm(d,TN,o.p);$("se").textContent="verb: "+d[0].toLowerCase()+" ("+d[1]+")"}
+  else{$("sq").innerHTML="Listen, then repeat (<b>"+esc(tname)+"</b>):";$("sv").textContent=sExp()[0];$("se").textContent=enForm(d,TN,o.p);
+    if(!quiet&&MODE==="speak")setTimeout(function(){sHear(false)},250)}
+  sBusy(false)}
+function sHear(slow){if(SP.cur)sSay(sExp()[0],slow)}
+function sScore(pa){if(!pa||pa.score==null)return"";var c=function(v){return v>=80?"ok":v>=60?"mid":"bad"},r=function(v){return Math.round(v||0)};
+  return'<div class="pscore"><span class="'+c(pa.score)+'">Pronunciation <b>'+r(pa.score)+"</b>/100</span><span>Accuracy <b>"+r(pa.acc)+"</b></span><span>Fluency <b>"+r(pa.flu)+"</b></span><span>Completeness <b>"+r(pa.comp)+"</b></span></div>"+
+    '<div class="pwords">'+(pa.words||[]).map(function(w){var miss=w.err==="Omission",k=miss||w.err==="Insertion"?"bad":c(w.acc);
+      return'<span class="'+k+'" title="'+esc(w.err||"")+'">'+esc(w.w)+" <small>"+(miss?"missed":w.err==="Insertion"?"extra":r(w.acc))+"</small></span>"}).join("")+"</div>"+
+    '<p class="hint">Green = clear, amber = nearly, red = practise this word. Tap ▶ to hear it again.</p>'}
+function sMicErr(e){var m=String(e&&e.message||e);
+  if(/NotAllowed|not-allowed|Permission|denied|service-not-allowed/i.test(m))return"The microphone is blocked. Allow the microphone for this site (the 🔒 or ⓘ icon next to the address), then tap 🎤 again.";
+  if(/no_mic|NotFound|audio-capture/i.test(m))return"No microphone was found on this device.";
+  if(/network|1006|websocket/i.test(m))return"Couldn't reach the speech service. Check your internet connection and try again.";
+  return"Couldn't listen ("+m.slice(0,80)+"). Tap 🎤 to try again."}
+function sMic(){if(!SP.cur)return;if(SP.busy){sStop();$("sfb").className="fb";$("sfb").textContent="Stopped. Tap 🎤 when you're ready.";return}
+  SAY.prime();var n=++SP.n,exp=sExp(),first=!SP.done;sBusy(true);$("sfb").className="fb";$("sfb").textContent="Listening… speak now.";
+  MIC.listen(exp[0],exp).then(function(r){if(n!==SP.n)return;sBusy(false);
+    if(!r||!r.text){$("sfb").className="fb bad";$("sfb").textContent="I didn't hear anything. Tap 🎤 and speak a little louder.";return}
+    var ok=sOk(r,exp);
+    if(first){SP.done=true;SP.t++;if(ok){SP.s++;SP.k++;if(SP.k>SP.b)SP.b=SP.k}else SP.k=0;sUpd();$("sskip").textContent="Next";
+      $("shear").hidden=$("sslow").hidden=false;sBusy(false)}
+    var f=$("sfb");f.className="fb "+(ok?"ok":"bad");f.textContent=(ok?"Correct!":"Not quite.")+(first?"":" (practice, not scored)");
+    $("sshow").textContent="You said: “"+r.text.replace(/[.!?]+$/,"")+"”  ·  Answer: "+exp.join(" / ");
+    $("sscore").innerHTML=sScore(r.pa);
+    if(!ok)setTimeout(function(){sHear(false)},400)},
+  function(e){if(n!==SP.n)return;sBusy(false);$("sfb").className="fb bad";$("sfb").textContent=sMicErr(e)})}
+function sSkip(){if(!SP.cur){sNew();return}if(!SP.done){SP.t++;SP.k=0;sUpd()}sNew()}
 
 /* ---------- Tap to hear (cheat sheet and memory map) ---------- */
 function esc(t){return String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
@@ -998,7 +1137,7 @@ function renderMap(){var h=mapIntro();
   $("map").innerHTML=h+mapAgree()}
 
 $("thint").textContent=HINTS[TN];renderTrick();
-renderMap();renderGroups();renderChips();renderRef();view();newQuick();newTable();newF();newE();upd();lNew(true);lUpd();
+renderMap();renderGroups();renderChips();renderRef();view();newQuick();newTable();newF();newE();upd();lNew(true);lUpd();sNew(true);sUpd();
 </script>
 <script>
 (function(){

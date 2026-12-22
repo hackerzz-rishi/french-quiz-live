@@ -26,6 +26,28 @@ In Play with friends, the host can choose **🎧 Listening** or **Mixed with lis
 **Tap to hear:** in the Cheat sheet and the past-tense Memory map, tap any verb, conjugated form or participle to hear it ("venons" plays "nous venons").
 Speech uses the browser's built-in French voice (no audio files). If a device has no French voice, the page says how to install one.
 
+## Speaking practice
+Practice → **🎤 Speaking** trains you to *say* each verb in the chosen tense, out loud. Tap 🎤, speak, pause:
+- **Say the form:** see "aller · nous" (futur simple) and say "nous irons".
+- **English → say it:** see "we will go" and say "nous irons".
+- **Repeat after me:** a French neural voice says it, you repeat it.
+
+Your answer is checked (capitals, punctuation and accents ignored; *elle/on* count as *il*; the gérondif works with or without *en*).
+With Azure Speech you also get a **pronunciation score** (accuracy, fluency, completeness) and each word coloured green / amber / red.
+Only the first try is scored; tap 🎤 again to practise. Works with every tense and the same verb filters as the other modes.
+
+**Azure Speech setup.** The server swaps the key for a 10-minute token at `/api/speech/token`, so the key never reaches the browser.
+Set these environment variables on the host (Render → Environment):
+
+| Variable | Example |
+|---|---|
+| `AZURE_SPEECH_KEY` | key 1 of the Speech resource |
+| `AZURE_SPEECH_REGION` | `centralindia` |
+
+Get the key with `az cognitiveservices account keys list -n speech-learn-french -g rg-learn-french --query key1 -o tsv`.
+Without them, Speaking still works in browsers with built-in speech recognition (Chrome, Edge, Safari), without pronunciation scores.
+The Speech SDK is loaded from jsDelivr (pinned version with an integrity hash) only when Speaking is used.
+
 ## Tenses
 Nine tenses, each with regular and irregular verb groups, a cheat sheet, and a **💡 Rules and memory trick** box
 (when to use it, how to form it, the irregular verbs, and a memory trick):
