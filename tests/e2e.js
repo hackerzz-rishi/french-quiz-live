@@ -72,6 +72,7 @@ const mockSpeech = () => {
     }
     for (const p of [host, amy]) await p.waitForFunction(() => window.__gs.screen === "end", null, { timeout: 10000 });
     await host.waitForFunction(() => /win|tie/i.test(document.getElementById("gWin").textContent));
+    await amy.waitForFunction(() => /win|tie/i.test(document.getElementById("gWin").textContent), null, { timeout: 10000 });
     ok(true, "two players finish a " + n + "-question game together");
 
     // ---- listening group game ----
@@ -278,13 +279,14 @@ const mockSpeech = () => {
     await p.click("#nFut"); await p.click("#tSpeak");
     ok(await p.isVisible("#speak") && !(await p.isVisible("#listen")), "speaking practice opens");
     ok(/futur simple/i.test(await p.textContent("#sq")) && (await p.textContent("#se")).includes("…"), "say-the-form prompt names the tense and the person");
-    const hearAs = (text, pa) => p.evaluate(([t, a]) => { MIC.listen = () => Promise.resolve({ text: t, pa: a }); }, [text, pa || null]);
+    const hearAs = (text, pa) => p.evaluate(([t, a]) => { MIC.listen = () => Promise.resolve({ text: t, score: () => Promise.resolve(a) }); }, [text, pa || null]);
     let exp = await p.evaluate(() => sExp());
     ok(exp.length > 0 && !exp.some((x) => /undefined/.test(x)), "expected spoken answer is built (" + exp.join(" / ") + ")");
     await hearAs(exp[0].charAt(0).toUpperCase() + exp[0].slice(1) + ".", { score: 86, acc: 90, flu: 80, comp: 100, words: exp[0].split(" ").map((w) => ({ w, acc: 90, err: "None" })) });
     await p.click("#smic");
     await p.waitForFunction(() => /Correct/.test(document.getElementById("sfb").textContent));
     ok((await p.textContent("#ss")) === "1" && (await p.textContent("#stt")) === "1", "saying the right form (capitals and full stop ignored) scores a point");
+    await p.waitForSelector(".pscore");
     ok(await p.isVisible(".pscore") && (await p.locator(".pwords span").count()) === exp[0].split(" ").length, "pronunciation score and word-by-word colours are shown");
     ok((await p.textContent("#sskip")) === "Next" && (await p.textContent("#smic")).includes("Try again"), "after answering: Next, and the mic offers a practice try");
     await p.click("#sskip");
@@ -293,13 +295,15 @@ const mockSpeech = () => {
     await p.waitForFunction(() => /Not quite/.test(document.getElementById("sfb").textContent));
     ok((await p.textContent("#ss")) === "1" && (await p.textContent("#stt")) === "2" && (await p.textContent("#sk")) === "0", "a wrong sentence is marked wrong and breaks the streak");
     ok((await p.textContent("#sshow")).includes("Answer:"), "the right answer is shown after a wrong try");
-    // homophones: Azure's word-by-word check accepts "ils parlent" even if the text came back as "il parle"
+    // scoring is told the answer and tends to "hear" it, so it must never decide right or wrong
     await p.click("#sskip");
-    exp = await p.evaluate(() => sExp());
-    await hearAs("Quelque chose d'autre", { score: 80, acc: 85, flu: 75, comp: 100, words: exp[0].split(" ").map((w) => ({ w, acc: 85, err: "None" })) });
+    await p.evaluate(() => { SP.cur = { v: DS().findIndex((d) => d[0] === "Aller"), p: 4 }; });
+    await hearAs("Nous irons.", { score: 90, acc: 90, flu: 90, comp: 100, words: [{ w: "vous", acc: 90, err: "None" }, { w: "irez", acc: 90, err: "None" }] });
     await p.click("#smic");
     await p.waitForFunction(() => /Correct|Not quite/.test(document.getElementById("sfb").textContent));
-    ok(/Correct/.test(await p.textContent("#sfb")), "a clean word-by-word pronunciation result counts as correct");
+    ok(/Not quite/.test(await p.textContent("#sfb")) && !(await p.isVisible(".pscore")), "'nous irons' for 'vous irez' is wrong, even with a high pronunciation score");
+    const same = await p.evaluate(() => sKey("Soit.") === sKey("sois") && sKey("il peut") === sKey("il peux") && sKey("je parlerai") !== sKey("je parlerais") && sKey("nous irons") !== sKey("vous irez") && sKey("il finit") !== sKey("il finira"));
+    ok(same, "spellings that sound the same are accepted; different tenses and persons are not");
     const elle = await p.evaluate(() => sNorm("Elle ira.") === sNorm("il ira") && sNorm("Elles iront !") === sNorm("ils iront") && sNorm("J’ irai") === sNorm("j'irai"));
     ok(elle, "elle/elles count as il/ils, and apostrophes and punctuation are ignored");
     await p.click("#skEn");

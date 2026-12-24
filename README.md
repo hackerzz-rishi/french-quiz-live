@@ -33,7 +33,8 @@ Practice → **🎤 Speaking** trains you to *say* each verb in the chosen tense
 - **Repeat after me:** a French neural voice says it, you repeat it.
 
 Your answer is checked (capitals, punctuation and accents ignored; *elle/on* count as *il*; the gérondif works with or without *en*).
-With Azure Speech you also get a **pronunciation score** (accuracy, fluency, completeness) and each word coloured green / amber / red.
+Azure first recognises what you said, without scoring, and that alone decides right or wrong. A right answer is then replayed to Azure for a **pronunciation score** (accuracy, fluency, completeness) with each word coloured green / amber / red.
+(Scoring is told the answer and tends to "hear" it, so it must not decide.)
 Only the first try is scored; tap 🎤 again to practise. Works with every tense and the same verb filters as the other modes.
 
 **Azure Speech setup.** The server swaps the key for a 10-minute token at `/api/speech/token`, so the key never reaches the browser.

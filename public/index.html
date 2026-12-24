@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>French verbs quiz</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231d4ed8'/%3E%3Ctext x='16' y='23' font-family='Georgia,serif' font-size='20' font-weight='700' text-anchor='middle' fill='white'%3EF%3C/text%3E%3C/svg%3E">
 <style>
 :root{--bg:#f3f6f4;--surface:#fff;--ink:#17231f;--muted:#5d6b66;--line:#cfd9d4;--accent:#1d4ed8;--ok:#0f7a4a;--bad:#b42318;--okbg:#e3f5ea;--badbg:#fde8e6;
 box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
@@ -847,32 +848,39 @@ var AZ=(function(){var tok=null,sdkP=null,active=null,voiceCache={};
       s.onload=function(){if(window.SpeechSDK)res(window.SpeechSDK);else{sdkP=null;s.remove();rej(new Error("sdk"))}};s.onerror=function(){sdkP=null;s.remove();rej(new Error("sdk"))};document.head.appendChild(s)});
     return sdkP}
   function cfg(){return Promise.all([sdk(),token()]).then(function(a){return{S:a[0],c:a[0].SpeechConfig.fromAuthorizationToken(a[1].token,a[1].region)}})}
+  function pushStream(S){return S.AudioInputStream.createPushStream(S.AudioStreamFormat.getWaveFormatPCM(16000,16,1))}
+  function recogniser(o,push){o.c.speechRecognitionLanguage="fr-FR";
+    // end the answer after 1 s of quiet (with scoring on, Azure would otherwise listen ~30 s)
+    o.c.setProperty(o.S.PropertyId.Speech_SegmentationSilenceTimeoutMs,"1000");
+    return new o.S.SpeechRecognizer(o.c,o.S.AudioConfig.fromStreamInput(push))}
+  // one recognition: gives the result, or null when nothing was understood
+  function once(S,rec,push,also){return new Promise(function(res,rej){
+    var me={end:function(){if(also)also();try{push.close()}catch(x){}try{rec.close()}catch(x){}if(active===me)active=null}};active=me;
+    rec.recognizeOnceAsync(function(r){var bad=r.reason===S.ResultReason.Canceled&&S.CancellationDetails.fromResult(r);me.end();
+      if(bad&&bad.errorDetails)rej(new Error(bad.errorDetails));else res(r.reason===S.ResultReason.RecognizedSpeech?r:null)},
+      function(e){me.end();rej(new Error(String(e)))})})}
+  function score(ref,chunks){return cfg().then(function(o){var S=o.S,push=pushStream(S);chunks.forEach(function(b){push.write(b)});push.close();
+    var rec=recogniser(o,push);
+    new S.PronunciationAssessmentConfig(ref,S.PronunciationAssessmentGradingSystem.HundredMark,S.PronunciationAssessmentGranularity.Word,true).applyTo(rec);
+    return once(S,rec,push).then(function(r){if(!r)return null;var p=S.PronunciationAssessmentResult.fromResult(r),dr=p.detailResult||{};
+      return{score:p.pronunciationScore,acc:p.accuracyScore,flu:p.fluencyScore,comp:p.completenessScore,
+        words:(dr.Words||[]).map(function(w){var a=w.PronunciationAssessment||{};return{w:w.Word,acc:a.AccuracyScore,err:a.ErrorType}})}})})}
   return{
     available:function(){return token().then(function(){return true},function(){return false})},
     preload:function(){return sdk().then(function(){return true},function(){return false})},   // SDK only, no token: used at page launch
     prepare:function(){return cfg().then(function(){return true},function(){return false})},   // load the SDK early, so a tap starts at once
-    // mic: an open recording from CAP.open(); its audio is streamed to Azure
-    listen:function(ref,phrases,mic){return cfg().then(function(o){var S=o.S;o.c.speechRecognitionLanguage="fr-FR";
-      // with pronunciation scoring on, Azure ignores pauses and listens ~30 s; end the answer after 1 s of quiet
-      o.c.setProperty(S.PropertyId.Speech_SegmentationSilenceTimeoutMs,"1000");
-      var push=S.AudioInputStream.createPushStream(S.AudioStreamFormat.getWaveFormatPCM(16000,16,1));
-      var rec=new S.SpeechRecognizer(o.c,S.AudioConfig.fromStreamInput(push));
-      // nudge the recogniser towards the expected words, so "ils parlent" is not heard as "il parle"
+    // mic: an open recording from CAP.open(); its audio is streamed to Azure.
+    // Two separate checks, because pronunciation scoring is told the answer and then "hears" it even when something else was said:
+    // 1. plain recognition decides what was said; 2. result.score(ref) replays the same recording to score the pronunciation.
+    listen:function(phrases,mic){if(active)active.end();
+      return cfg().then(function(o){var S=o.S,rec0=[],push=pushStream(S),rec=recogniser(o,push);
+      // nudge the recogniser towards the expected spelling, so "ils parlent" is not written "il parle"
       try{var pl=S.PhraseListGrammar.fromRecognizer(rec);phrases.forEach(function(p){pl.addPhrase(p)})}catch(e){}
-      try{new S.PronunciationAssessmentConfig(ref,S.PronunciationAssessmentGradingSystem.HundredMark,S.PronunciationAssessmentGranularity.Word,true).applyTo(rec)}catch(e){}
       // safety net: after 10 s stop sending audio, so Azure answers with what it heard so far
       var cap=setTimeout(function(){mic.close();try{push.close()}catch(x){}},10000);
-      function end(){clearTimeout(cap);mic.close();try{push.close()}catch(x){}try{rec.close()}catch(x){}}
-      return new Promise(function(res,rej){active={end:end};
-        mic.pipe(function(b){try{push.write(b)}catch(e){}});
-        rec.recognizeOnceAsync(function(r){active=null;var out={text:"",pa:null};
-          if(r.reason===S.ResultReason.Canceled){var cd=S.CancellationDetails.fromResult(r);end();rej(new Error(cd.errorDetails||"canceled"));return}
-          if(r.reason===S.ResultReason.RecognizedSpeech){out.text=r.text;
-            try{var p=S.PronunciationAssessmentResult.fromResult(r),dr=p.detailResult||{};
-              out.pa={score:p.pronunciationScore,acc:p.accuracyScore,flu:p.fluencyScore,comp:p.completenessScore,
-                words:(dr.Words||[]).map(function(w){var a=w.PronunciationAssessment||{};return{w:w.Word,acc:a.AccuracyScore,err:a.ErrorType}})}}catch(e){}}
-          end();res(out)},
-          function(e){active=null;end();rej(new Error(String(e)))})})})},
+      function stop(){clearTimeout(cap);mic.close()}
+      mic.pipe(function(b){rec0.push(b.slice(0));try{push.write(b)}catch(e){}});
+      return once(S,rec,push,stop).then(function(r){return{text:r?r.text:"",score:function(ref){return score(ref,rec0)}}})})},
     stop:function(){if(active){active.end();active=null}},
     // the voice is fetched as audio and played through the sound unlocked by the tap (works on iPad and iPhone)
     say:function(t,slow){var k=(slow?"s|":"n|")+t;
@@ -893,8 +901,8 @@ var MIC={engine:null,cur:null,pending:null,
     r.onend=function(){MIC.cur=null;if(!got)res({text:"",alts:[],pa:null})};MIC.cur=r;r.start()})},
   // call from the tap itself: opens the mic right away when Azure will be used
   start:function(){var p=null;if(MIC.engine!=="browser"&&MIC.engine!=="none"){p=CAP.open();p.catch(function(){})}else CAP.unlock();MIC.pending=p;return p},
-  listen:function(ref,phrases,micP){return MIC.detect().then(function(e){
-    if(e==="azure"&&micP)return micP.then(function(mic){return AZ.listen(ref,phrases,mic).catch(function(err){mic.close();
+  listen:function(phrases,micP){return MIC.detect().then(function(e){
+    if(e==="azure"&&micP)return micP.then(function(mic){return AZ.listen(phrases,mic).catch(function(err){mic.close();
       // Azure down or the SDK did not load: carry on with the browser's recogniser
       if(WSR&&/sdk|token|not_configured|1006|websocket|network/i.test(err.message)){MIC.engine="browser";return MIC.browser()}throw err})});
     if(micP)micP.then(function(m){m.close()},function(){});
@@ -909,17 +917,17 @@ function sSay(t,slow){SAY.prime();CAP.unlock();if(MIC.engine==="azure")AZ.say(t,
 // compare what was heard with the answer: no accents, punctuation or capitals; elle/on count as il, elles as ils
 function sNorm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’‘`]/g,"'").replace(/[-‐‑]/g," ")
   .replace(/[^a-z'œæ ]+/g," ").replace(/'\s+/g,"'").replace(/\b(elle|on)\b/g,"il").replace(/\belles\b/g,"ils").replace(/\s+/g," ").trim()}
+// spellings that sound the same count as the same (sois/soit, peux/peut); -ais/-ait stay apart from -ai (futur or conditionnel)
+function sKey(s){return sNorm(s).split(" ").map(function(w){return w.length<3||/ai[st]$/.test(w)?w:w.replace(/[stxd]$/,"")}).join(" ")}
 var SP={kind:"conj",cur:null,done:false,busy:false,n:0,s:0,t:0,k:0,b:0};
 function sUpd(){$("ss").textContent=SP.s;$("stt").textContent=SP.t;$("sk").textContent=SP.k;$("sb").textContent=SP.b}
 function setSK(k){CAP.unlock();SP.kind=k;[["conj","skConj"],["en","skEn"],["rep","skRep"]].forEach(function(x){$(x[1]).className=(x[0]===k?"on":"")});sNew()}
 // every accepted spoken answer: "je suis allé" and "je suis allée" are both fine
 function sExp(){var c=SP.cur;if(!c)return[];var d=DS()[c.v];
   return d[2][c.p].split("/").map(function(w){return spoken(c.p,w,d[4])}).filter(function(x,i,a){return x&&a.indexOf(x)===i})}
-function sOk(r,exp){var heard=[r.text].concat(r.alts||[]).map(sNorm),want=exp.map(sNorm);
+function sOk(r,exp){var heard=[r.text].concat(r.alts||[]).map(sKey),want=exp.map(sKey);
   if(TN==="ger")want=want.concat(want.map(function(w){return w.replace(/^en /,"")}));
-  if(heard.some(function(h){return want.indexOf(h)>-1}))return true;
-  // Azure compared the speech with the answer word by word: every word present and recognised
-  var pa=r.pa;return!!(pa&&pa.words&&pa.words.length&&pa.words.every(function(w){return!w.err||w.err==="None"})&&pa.comp>=95&&pa.score>=50)}
+  return heard.some(function(h){return want.indexOf(h)>-1})}
 function sBusy(on){SP.busy=on;var b=$("smic");b.className=on?"big rec":"big";b.textContent=on?"● Listening… tap to stop":(SP.done?"🎤 Try again":"🎤 Speak")}
 function sStop(){if(SP.busy){MIC.stop();SP.n++;sBusy(false)}}
 function sCheckMic(){var w=$("swarn"),h=$("shint");
@@ -952,14 +960,17 @@ function sMicErr(e){var m=String(e&&((e.name&&e.name!=="Error"?e.name+": ":"")+(
 function sMic(){if(!SP.cur)return;if(SP.busy){sStop();$("sfb").className="fb";$("sfb").textContent="Stopped. Tap 🎤 when you're ready.";return}
   var micP=MIC.start();   // first thing in the tap: iPad/iPhone only allow the mic and sound to start here
   SAY.prime();var n=++SP.n,exp=sExp(),first=!SP.done;sBusy(true);$("sfb").className="fb";$("sfb").textContent="Listening… speak now.";
-  MIC.listen(exp[0],exp,micP).then(function(r){if(n!==SP.n)return;sBusy(false);
+  MIC.listen(exp,micP).then(function(r){if(n!==SP.n)return;sBusy(false);
     if(!r||!r.text){$("sfb").className="fb bad";$("sfb").textContent="I didn't hear anything. Tap 🎤 and speak a little louder.";return}
     var ok=sOk(r,exp);
     if(first){SP.done=true;SP.t++;if(ok){SP.s++;SP.k++;if(SP.k>SP.b)SP.b=SP.k}else SP.k=0;sUpd();$("sskip").textContent="Next";
       $("shear").hidden=$("sslow").hidden=false;sBusy(false)}
     var f=$("sfb");f.className="fb "+(ok?"ok":"bad");f.textContent=(ok?"Correct!":"Not quite.")+(first?"":" (practice, not scored)");
     $("sshow").textContent="You said: “"+r.text.replace(/[.!?]+$/,"")+"”  ·  Answer: "+exp.join(" / ");
-    $("sscore").innerHTML=sScore(r.pa);
+    $("sscore").innerHTML="";
+    // the score compares with the right answer, so it only makes sense when that is what was said
+    if(ok&&r.score){$("sscore").innerHTML='<p class="hint">Scoring your pronunciation…</p>';
+      var show=function(pa){if(n===SP.n)$("sscore").innerHTML=sScore(pa)};r.score(exp[0]).then(show,function(){show(null)})}
     if(!ok)setTimeout(function(){sHear(false)},400)},
   function(e){if(n!==SP.n)return;sBusy(false);$("sfb").className="fb bad";$("sfb").textContent=sMicErr(e)})}
 function sSkip(){if(!SP.cur){sNew();return}if(!SP.done){SP.t++;SP.k=0;sUpd()}sNew()}
