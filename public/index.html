@@ -96,6 +96,11 @@ select{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);bor
 .vpick{display:flex;gap:8px;margin:8px 0}
 .vpick select,.vpick input{flex:1;min-width:0;font:inherit;padding:9px 10px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
 .vt td,.vt th{vertical-align:top;text-align:left}
+.ngrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:6px;margin:6px 0 14px}
+.ncell{border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:.92rem;background:var(--surface)}
+.ncell b{display:inline-block;min-width:2.6em;color:var(--accent)}
+#nbig{word-break:break-word}
+#apps button{flex:1 1 22%}
 .vinfo{margin:10px 0 0;font-size:.85rem;color:var(--muted)}
 .vinfo b{display:inline-block;border-radius:999px;padding:1px 10px;margin-right:6px;font-size:.78rem}
 .vinfo b.irr{background:var(--badbg);color:var(--bad)}
@@ -138,7 +143,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 <h1>French verbs</h1>
 <p class="sub">Pick a tense, then practise. Accents are optional by default.</p>
 
-<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aVerb">Verb by verb</button><button id="aPlay">Play with friends</button></div>
+<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aVerb">Verb by verb</button><button id="aNum">Numbers</button><button id="aPlay">Play with friends</button></div>
 <div id="practice">
 <div class="tabs tense" id="tenses">
   <button id="nPres" class="on" onclick="setTense('pres')">Present<small>présent</small></button>
@@ -272,6 +277,29 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
   <p class="hint" id="rules"></p>
 </section>
 </div>
+
+<section id="numbers" hidden>
+  <div class="card">
+    <p class="q" style="margin-top:0">Learn French numbers</p>
+    <div class="tabs" id="nranges"><button id="nr-0-20" onclick="setNRange('0-20')">0 – 20</button><button id="nr-21-69" onclick="setNRange('21-69')">21 – 69</button><button id="nr-70-99" onclick="setNRange('70-99')">70 – 99</button><button id="nr-0-100" class="on" onclick="setNRange('0-100')">0 – 100</button><button id="nr-100-999" onclick="setNRange('100-999')">100 – 999</button><button id="nr-years" onclick="setNRange('years')">Years</button></div>
+    <div class="tabs" id="nmodes"><button id="nm-n2f" class="on" onclick="setNMode('n2f')">Number → French</button><button id="nm-f2n" onclick="setNMode('f2n')">French → number</button><button id="nm-lis" onclick="setNMode('lis')">🎧 Listening</button><button id="nm-say" onclick="setNMode('say')">🎤 Say it</button><button id="nm-ref" onclick="setNMode('ref')">Cheat sheet</button></div>
+    <details class="trick" id="ntrick"></details>
+  </div>
+  <div class="card" id="nquiz">
+    <div class="stats"><span>Score <b id="ns">0</b>/<b id="nt">0</b></span><span>Streak <b id="nk">0</b></span><span>Best <b id="nb">0</b></span></div>
+    <p class="q" id="nq"></p>
+    <p class="verb" id="nbig"></p>
+    <div class="play" id="nplay" hidden><button class="big" id="nhear" onclick="nSay(false)">▶ Listen</button><button onclick="nSay(true)">🐢 Slow</button></div>
+    <input type="text" id="na" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Your answer">
+    <div class="play"><button class="big" id="nmic" onclick="nMic()" hidden>🎤 Speak</button></div>
+    <div class="fb" id="nfb" aria-live="polite"></div>
+    <p class="heard" id="nshow"></p>
+    <div id="nscore"></div>
+    <div class="row"><button class="primary" id="ncheck" onclick="nCheck()">Check</button><button id="nnext" onclick="nNext()">Skip</button></div>
+    <p class="fb bad" id="nwarn" hidden></p>
+  </div>
+  <div class="card" id="nref" hidden></div>
+</section>
 
 <section id="verbs" class="card" hidden>
   <p class="q" style="margin-top:0">Learn one verb in every tense</p>
@@ -974,6 +1002,93 @@ function sMic(){if(!SP.cur)return;if(SP.busy){sStop();$("sfb").className="fb";$(
     if(!ok)setTimeout(function(){sHear(false)},400)},
   function(e){if(n!==SP.n)return;sBusy(false);$("sfb").className="fb bad";$("sfb").textContent=sMicErr(e)})}
 function sSkip(){if(!SP.cur){sNew();return}if(!SP.done){SP.t++;SP.k=0;sUpd()}sNew()}
+/* ---------- Numbers: French spelling (traditional; the 1990 all-hyphens spelling is accepted in answers) ---------- */
+var NU=["zéro","un","deux","trois","quatre","cinq","six","sept","huit","neuf","dix","onze","douze","treize","quatorze","quinze","seize","dix-sept","dix-huit","dix-neuf"];
+var NT={2:"vingt",3:"trente",4:"quarante",5:"cinquante",6:"soixante"};
+function fr99(n){if(n<20)return NU[n];var t=Math.floor(n/10),u=n%10;
+  if(t<7)return NT[t]+(u===0?"":u===1?" et un":"-"+NU[u]);
+  if(t===7)return"soixante"+(n===71?" et onze":"-"+NU[n-60]);          // 70 = 60 + 10
+  return n===80?"quatre-vingts":"quatre-vingt-"+NU[n-80]}               // 80 = 4 × 20, 90 = 4 × 20 + 10
+function fr999(n){if(n<100)return fr99(n);var h=Math.floor(n/100),r=n%100;
+  return(h===1?"cent":NU[h]+" cent"+(r===0?"s":""))+(r?" "+fr99(r):"")}  // deux cents, but deux cent un
+function frNum(n){n=Math.floor(n);if(n<1000)return fr999(n);var m=Math.floor(n/1000),r=n%1000;
+  // mille never takes an s, and vingt/cent lose theirs before it: quatre-vingt mille, deux cent mille
+  return(m===1?"mille":fr999(m).replace(/(vingt|cent)s$/,"$1")+" mille")+(r?" "+fr999(r):"")}
+
+// ranges to practise; the big ones are sampled at random
+var NRANGE={"0-20":[0,20],"21-69":[21,69],"70-99":[70,99],"0-100":[0,100],"100-999":[100,999],"years":[1900,2100]};
+var NUM={range:"0-100",mode:"n2f",cur:null,done:false,busy:false,n:0,s:0,t:0,k:0,b:0,deck:[]};
+function nKey(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[-‐‑]/g," ").replace(/[^a-z0-9 ]+/g," ").replace(/\s+/g," ").trim()}
+function nUpd(){$("ns").textContent=NUM.s;$("nt").textContent=NUM.t;$("nk").textContent=NUM.k;$("nb").textContent=NUM.b}
+function nDraw(){var r=NRANGE[NUM.range],size=r[1]-r[0]+1;
+  if(size<=101){if(!NUM.deck.length){for(var i=r[0];i<=r[1];i++)NUM.deck.push(i);shuffle(NUM.deck);
+      if(NUM.cur!=null&&NUM.deck.length>1&&NUM.deck[NUM.deck.length-1]===NUM.cur)NUM.deck.unshift(NUM.deck.pop())}
+    return NUM.deck.pop()}
+  var n;do{n=r[0]+Math.floor(Math.random()*size)}while(n===NUM.cur);return n}
+function setNRange(k){NUM.range=k;NUM.deck=[];Object.keys(NRANGE).forEach(function(x){$("nr-"+x).className=(x===k?"on":"")});nNew()}
+function setNMode(m){CAP.unlock();NUM.mode=m;["n2f","f2n","lis","say","ref"].forEach(function(x){$("nm-"+x).className=(x===m?"on":"")});
+  $("nquiz").hidden=m==="ref";$("nref").hidden=m!=="ref";if(m==="ref")nRef();else{if(m==="say")nCheckMic();nNew()}}
+function nSay(slow){if(NUM.cur!=null)sSay(frNum(NUM.cur),slow)}
+function nNew(){if(NUM.busy){MIC.stop();NUM.busy=false}NUM.n++;var n=nDraw(),m=NUM.mode,a=$("na");NUM.cur=n;NUM.done=false;
+  $("nfb").textContent="";$("nfb").className="fb";$("nshow").textContent="";$("nscore").innerHTML="";$("nnext").textContent="Skip";
+  a.value="";a.className="";a.readOnly=false;a.hidden=m==="say";$("ncheck").hidden=m==="say";$("nmic").hidden=m!=="say";nBusy(false);
+  $("nplay").hidden=m!=="lis"&&m!=="say";$("nhear").textContent=m==="say"?"▶ Hear it":"▶ Listen";
+  a.inputMode=m==="n2f"?"text":"numeric";a.placeholder=m==="n2f"?"type it in French, e.g. soixante-douze":"type the number, e.g. 72";
+  if(m==="n2f"){$("nq").textContent="Write this number in French:";$("nbig").textContent=String(n)}
+  else if(m==="f2n"){$("nq").textContent="What number is this?";$("nbig").textContent=frNum(n)}
+  else if(m==="lis"){$("nq").textContent="Listen, then type the number you hear:";$("nbig").textContent="🎧";setTimeout(function(){if(NUM.cur===n)nSay(false)},250)}
+  else{$("nq").textContent="Say this number in French:";$("nbig").textContent=String(n)}
+  if(m!=="say"&&document.activeElement!==a&&window.matchMedia&&!matchMedia("(pointer:coarse)").matches)a.focus({preventScroll:true})}
+function nResult(ok,msg){var n=NUM.cur;if(!NUM.done){NUM.done=true;NUM.t++;if(ok){NUM.s++;NUM.k++;if(NUM.k>NUM.b)NUM.b=NUM.k}else NUM.k=0;nUpd()}
+  var f=$("nfb");f.className="fb "+(ok?"ok":"bad");f.textContent=msg;$("nshow").innerHTML=sp(frNum(n),esc(n+" = "+frNum(n)));$("nnext").textContent="Next";$("na").readOnly=true}
+function nCheck(){if(NUM.cur==null)return;if(NUM.done){nNew();return}var a=$("na"),v=a.value.trim();if(!v)return;var n=NUM.cur,ok,msg;
+  if(NUM.mode==="n2f"){var want=nKey(frNum(n)),got=nKey(v);ok=got===want;
+    msg=ok?"Correct!":got.replace(/s\b/g,"")===want.replace(/s\b/g,"")?"Almost: check the s (quatre-vingts and deux cents take one only when nothing follows).":
+      got.replace(/ et /g," ")===want.replace(/ et /g," ")?"Almost: 21, 31, 41, 51, 61 and 71 use “et” (vingt et un).":"Not quite. The answer is:"}
+  else{ok=parseInt(v.replace(/[^0-9]/g,""),10)===n;msg=ok?"Correct!":"Not quite. The answer is:"}
+  a.className=ok?"ok":"bad";nResult(ok,msg);if(NUM.mode==="lis"&&!ok)setTimeout(function(){nSay(false)},400)}
+function nBusy(on){NUM.busy=on;var b=$("nmic");b.className=on?"big rec":"big";b.textContent=on?"● Listening… tap to stop":(NUM.done?"🎤 Try again":"🎤 Speak")}
+function nCheckMic(){var w=$("nwarn");if(!window.isSecureContext){w.hidden=false;w.textContent="The microphone only works on a secure (https) address.";return}
+  MIC.detect().then(function(e){w.hidden=e!=="none";if(e==="none")w.textContent="This browser cannot listen. Try Chrome or Edge, or Safari on iPhone.";if(e==="azure")AZ.prepare()})}
+// a recogniser may write the number as digits ("72") or as words ("soixante-douze"): both count
+function nHeardOk(r,n){var want=nKey(frNum(n));
+  return[r.text].concat(r.alts||[]).some(function(h){var d=String(h||"").replace(/[^0-9]/g,"");return(d!==""&&parseInt(d,10)===n)||nKey(h)===want})}
+function nMic(){if(NUM.cur==null)return;if(NUM.busy){MIC.stop();NUM.n++;nBusy(false);$("nfb").className="fb";$("nfb").textContent="Stopped. Tap 🎤 when you're ready.";return}
+  var micP=MIC.start();SAY.prime();var id=++NUM.n,n=NUM.cur,words=frNum(n),first=!NUM.done;nBusy(true);$("nfb").className="fb";$("nfb").textContent="Listening… speak now.";
+  MIC.listen([words,String(n)],micP).then(function(r){if(id!==NUM.n)return;nBusy(false);
+    if(!r||!r.text){$("nfb").className="fb bad";$("nfb").textContent="I didn't hear anything. Tap 🎤 and speak a little louder.";return}
+    var ok=nHeardOk(r,n);if(first)nResult(ok,ok?"Correct!":"Not quite.");else{$("nfb").className="fb "+(ok?"ok":"bad");$("nfb").textContent=(ok?"Correct!":"Not quite.")+" (practice, not scored)"}
+    nBusy(false);$("nshow").innerHTML="You said: “"+esc(r.text.replace(/[.!?]+$/,""))+"”  ·  Answer: "+sp(words,esc(words));$("nscore").innerHTML="";
+    if(ok&&r.score){$("nscore").innerHTML='<p class="hint">Scoring your pronunciation…</p>';var show=function(pa){if(id===NUM.n)$("nscore").innerHTML=sScore(pa)};r.score(words).then(show,function(){show(null)})}
+    if(!ok)setTimeout(function(){nSay(false)},400)},
+  function(e){if(id!==NUM.n)return;nBusy(false);$("nfb").className="fb bad";$("nfb").textContent=sMicErr(e)})}
+function nNext(){if(NUM.cur==null){nNew();return}if(!NUM.done){NUM.t++;NUM.k=0;nUpd()}nNew()}
+// cheat sheet: every number is a tap-to-hear box
+function nCell(n){return'<span class="ncell">'+sp(frNum(n),"<b>"+n+"</b> "+esc(frNum(n)))+"</span>"}
+function nBlock(title,tip,list){return"<h3>"+title+"</h3>"+(tip?"<p class='tip'>"+tip+"</p>":"")+"<div class='ngrid'>"+list.map(nCell).join("")+"</div>"}
+function nRange(a,b,step){var o=[];for(var i=a;i<=b;i+=(step||1))o.push(i);return o}
+function nRef(){if($("nref").innerHTML)return;
+  $("nref").innerHTML="<p class='hint saytip'>🔊 Tap any number to hear it in French.</p>"+
+    nBlock("0 – 16: learn by heart","",nRange(0,16))+
+    nBlock("17 – 19: ten + seven, eight, nine","dix-sept = “ten-seven”.",nRange(17,19))+
+    nBlock("The tens","",[10,20,30,40,50,60,70,80,90,100])+
+    nBlock("20 – 69: ten + unit","A hyphen between them, but <b>et</b> for 1: vingt <b>et</b> un, trente <b>et</b> un…",nRange(20,69))+
+    nBlock("70 – 79: sixty + 10…19","70 = 60 + 10 (soixante-dix), 71 = soixante <b>et</b> onze.",nRange(70,79))+
+    nBlock("80 – 89: four twenties","80 = 4 × 20 (quatre-vingt<b>s</b>). The s goes as soon as another number follows: quatre-vingt-un. No “et” here.",nRange(80,89))+
+    nBlock("90 – 99: four twenties + 10…19","90 = 4 × 20 + 10 (quatre-vingt-dix), 91 = quatre-vingt-onze.",nRange(90,99))+
+    nBlock("Hundreds","cent, deux cent<b>s</b>… The s goes when another number follows: deux cent un.",[100,101,110,150,180,200,201,250,300,500,999])+
+    nBlock("Thousands and years","mille never takes an s: deux mille. Years are said like normal numbers.",[1000,1001,1500,1789,1900,1999,2000,2001,2026,5000,9999])}
+function nTrick(){var b=$("ntrick");if(b.innerHTML)return;
+  b.innerHTML="<summary>💡 Rules and memory tricks for numbers</summary>"+
+   "<h4>The patterns</h4><p>0–16 are their own words. From 17 it's tens + unit: dix-sept (10-7), vingt-deux (20-2). Use a hyphen between them, but <b>et</b> for 21, 31, 41, 51, 61 and 71: "+ex("vingt et un","21")+".</p>"+
+   "<h4>70, 80, 90: French counts in twenties</h4><p class='mem'><b>70 = 60 + 10</b>: "+ex("soixante-dix","70")+", "+ex("soixante-quinze","75")+".<br><b>80 = four twenties</b>: "+ex("quatre-vingts","80")+".<br><b>90 = four twenties + 10</b>: "+ex("quatre-vingt-dix","90")+", "+ex("quatre-vingt-dix-neuf","99")+".<br>Think of the maths: <b>soixante-dix-sept</b> = 60 + 17 = 77.</p>"+
+   "<h4>When is there an s?</h4><p><b>vingt</b> and <b>cent</b> take an s only when multiplied and at the very end: quatre-vingt<b>s</b>, deux cent<b>s</b>, but quatre-vingt-un, deux cent un. <b>mille</b> never takes an s: trois mille.</p>"+
+   "<h4>Sounds to listen for</h4><p><b>six</b> and <b>dix</b>: “sis / dis” said alone, “si / di” before a consonant (six livres), “siz / diz” before a vowel (six ans). <b>huit</b> and <b>sept</b>: the t is pronounced. <b>cinq</b>: the q is pronounced. <b>vingt</b>: the t is silent alone, but heard in 21–29 (vingt-trois).</p>"+
+   "<p class='hint'>In Belgium and Switzerland you may hear septante (70) and nonante (90), and huitante (80) in parts of Switzerland.</p>"}
+window.frNum=frNum;window.setNMode=setNMode;
+function openNumbers(){nTrick();if(NUM.mode==="ref")nRef();else if(NUM.cur==null)nNew();if(NUM.mode==="say")nCheckMic()}
+window.openNumbers=openNumbers;
+$("na").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();nCheck()}});
 
 /* ---------- Tap to hear (cheat sheet and memory map) ---------- */
 function esc(t){return String(t).replace(/&/g,"&amp;").replace(/"/g,"&quot;").replace(/</g,"&lt;")}
@@ -1462,11 +1577,12 @@ function onNet(){if(!ROOM)return;var ps=players(),h=hostOf(ps);updConn();
       if(mx===0){beginGame(h.presence.g,h.presence.cfg,false);return}}}}
 
 /* ---------- wiring ---------- */
-function app(m){$("practice").hidden=(m!=="prac");$("play").hidden=(m!=="play");$("verbs").hidden=(m!=="verb");
+function app(m){$("practice").hidden=(m!=="prac");$("play").hidden=(m!=="play");$("verbs").hidden=(m!=="verb");$("numbers").hidden=(m!=="num");$("aNum").className=(m==="num"?"on":"");
+  if(m==="num"){window.openNumbers();try{history.replaceState(null,"","#numbers")}catch(e){}}else if(location.hash==="#numbers"){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
   $("aPrac").className=(m==="prac"?"on":"");$("aPlay").className=(m==="play"?"on":"");$("aVerb").className=(m==="verb"?"on":"");
   if(m==="verb")window.renderVerbView();else if(/^#verb-/.test(location.hash)){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}}
-$("aPrac").onclick=function(){app("prac")};$("aPlay").onclick=function(){app("play")};$("aVerb").onclick=function(){app("verb")};
-if(/^#verb-/.test(location.hash))app("verb");
+$("aPrac").onclick=function(){app("prac")};$("aPlay").onclick=function(){app("play")};$("aVerb").onclick=function(){app("verb")};$("aNum").onclick=function(){app("num")};
+if(/^#verb-/.test(location.hash))app("verb");else if(location.hash==="#numbers")app("num");
 $("gSay").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say)};$("gSlow").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say,true)};
 var TNAME={pres:"Présent",past:"Passé composé",fut:"Futur simple",fpro:"Futur proche",prec:"Passé récent",impv:"Impératif",imp:"Imparfait",cond:"Conditionnel",ger:"Gérondif"};
 var PICK={pres:true};try{var sv0=JSON.parse(localStorage.getItem("fq-tenses")||"null");if(sv0&&sv0.length){PICK={};sv0.forEach(function(t){if(TNAME[t])PICK[t]=true})}}catch(e){}
