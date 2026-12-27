@@ -135,6 +135,30 @@ const mockSpeech = () => {
     ok(mix.imp >= 80 && mix.ger >= 90, "impératif and gérondif come up in nearly every 10-question game (" + mix.imp + "% / " + mix.ger + "%)");
     ok(vq.length === 0, "300 irregular-verb questions: no duplicate or double-correct answers" + (vq.length ? ": " + vq.slice(0, 3).join("; ") : ""));
 
+    // ---- Numbers game ----
+    for (const pg of [host, amy]) { await pg.evaluate(() => { document.getElementById("gLeave").click(); }); await pg.waitForSelector("#gJoin:not([hidden])"); }
+    await host.click("#gCreateBtn"); await host.waitForSelector("#gLobby:not([hidden])");
+    const code4 = (await host.textContent("#gRoomCode")).trim();
+    await amy.fill("#gCode", code4); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
+    await host.waitForFunction(() => !document.getElementById("gStart").disabled);
+    await host.selectOption("#cKind", "num");
+    ok(await host.isVisible("#cNumF") && await host.isHidden("#cTnF") && await host.isHidden("#cVerbF"), "Numbers shows the number settings instead of tenses or verbs");
+    await host.selectOption("#cNumR", "70-99"); await host.selectOption("#cNumS", "lis"); await host.selectOption("#cN", "10"); await host.click("#gStart");
+    for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
+    const hn = await host.evaluate(() => window.__gs.qs.map((q) => q.n + ":" + q.opts.join(",")));
+    const an = await amy.evaluate(() => window.__gs.qs.map((q) => q.n + ":" + q.opts.join(",")));
+    ok(JSON.stringify(hn) === JSON.stringify(an) && hn.length === 10, "both players get the same number questions");
+    ok(await amy.evaluate(() => window.__gs.qs.every((q) => q.t === "num" && q.n >= 70 && q.n <= 99 && new Set(q.opts).size === 4)), "every question is a number from 70 to 99, with 4 different answers");
+    await amy.waitForTimeout(200);
+    const n0 = await amy.evaluate(() => window.__gs.qs[0].n);
+    ok((await lastSaid(amy)) === (await amy.evaluate((x) => frNum(x), n0)) && await amy.isVisible("#gPlay") && /did you hear/.test(await amy.textContent("#gAsk")), "listening question reads the number aloud (" + (await lastSaid(amy)) + ")");
+    await amy.locator("#gOpts button").nth(await amy.evaluate(() => window.__gs.qs[0].ans)).click();
+    ok(/Correct/.test(await amy.textContent("#gFb")) && (await amy.textContent("#gEng")) === n0 + " = " + (await amy.evaluate((x) => frNum(x), n0)), "right answer accepted and shown in words (" + (await amy.textContent("#gEng")) + ")");
+    const nq = await host.evaluate(() => { const out = [], valid = {}; for (let i = 0; i <= 2100; i++) valid[frNum(i)] = i;
+      for (const nr of ["0-20", "70-99", "0-100", "years"]) for (let s = 1; s <= 40; s++) window.__vbv.build({ kind: "num", nr, ns: "mix", n: 10, seed: s }).forEach((q) => {
+        if (new Set(q.opts).size !== 4 || q.ans < 0 || (q.style === "n2f" && q.opts.some((o, i) => i !== q.ans && valid[o] === q.n))) out.push(nr + " " + q.n); }); return out; });
+    ok(nq.length === 0, "1,600 number questions: 4 different answers, exactly one right" + (nq.length ? ": " + nq.slice(0, 3).join("; ") : ""));
+
     // ---- listening practice ----
     const p = await newPage("practice");
     await p.click("#tListen"); await p.waitForTimeout(500);
@@ -160,7 +184,8 @@ const mockSpeech = () => {
     ok((await tap("#rt .say", /^viennent$/)) === "ils viennent", "cheat sheet: tapping viennent says 'ils viennent'");
     ok((await tap("#rt .say", /^ai$/)) === "j'ai", "cheat sheet: elision j'ai");
     await p.locator("#rt .say", { hasText: /^vais$/ }).first().focus(); await p.keyboard.press("Enter");
-    ok((await lastSaid(p)) === "je vais", "cheat sheet: Enter key on a form plays it");
+    const entSaid = await lastSaid(p), entFocus = await p.evaluate(() => document.activeElement && (document.activeElement.className + ":" + document.activeElement.textContent));
+    ok(entSaid === "je vais", "cheat sheet: Enter key on a form plays it" + (entSaid === "je vais" ? "" : " (said " + entSaid + ", focus " + entFocus + ")"));
     await p.click("#nFut"); await p.click("#tRef");
     ok((await tap("#rt .say", /^viendrons$/)) === "nous viendrons", "cheat sheet (future): 'nous viendrons'");
     await p.click("#nPast"); await p.click("#tMap");

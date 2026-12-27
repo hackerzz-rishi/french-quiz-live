@@ -93,3 +93,9 @@ quatre-vingts / deux cents and the missing *et* in vingt et un), French → numb
 digits), 🎤 Say it (scored for pronunciation by Azure Speech when it is configured) and a tap-to-hear cheat sheet.
 A rules box explains the patterns and the tricks: 70 = 60 + 10, 80 = four twenties, 90 = four twenties + 10.
 Link: `/#numbers`.
+
+## Numbers in Play with friends
+Choose **🔢 Numbers** as the question type in the lobby, pick a range (0–20, 21–69, 70–99, 0–100, 100–999, years)
+and a style: see the number → pick the French, see the French → pick the number, 🎧 listen → pick the number, or mixed.
+Wrong answers are numbers that are easy to mix up (72 · 92 · 62 · 12) and classic spelling traps (quatre-vingt without
+the s, vingt-un without et). After answering, the number is shown in words and read out.
