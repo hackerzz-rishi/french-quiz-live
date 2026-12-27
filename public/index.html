@@ -340,7 +340,9 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
     <p class="hint" id="gDiag"></p>
     <div class="banner" id="gSpec" hidden>A game is in progress. You will join the next one.</div>
     <div id="gCfg" hidden>
-      <div class="fld"><label for="cKind">Questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option><option value="listen">🎧 Listening (hear it, pick the verb)</option><option value="mixall">Mixed with listening</option><option value="vbv">📖 Verb by verb (English → French, every tense)</option></select></div>
+      <div class="fld"><label for="cKind">Questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option><option value="listen">🎧 Listening (hear it, pick the verb)</option><option value="mixall">Mixed with listening</option><option value="vbv">📖 Verb by verb (English → French, every tense)</option><option value="num">🔢 Numbers</option></select></div>
+      <div class="fld" id="cNumF" hidden><label for="cNumR">Numbers</label><select id="cNumR"><option value="0-20">0 – 20</option><option value="21-69">21 – 69</option><option value="70-99">70 – 99 (the tricky ones)</option><option value="0-100" selected>0 – 100</option><option value="100-999">100 – 999</option><option value="years">Years</option></select>
+        <label for="cNumS" style="margin-top:8px;display:block">Question style</label><select id="cNumS"><option value="mix">Mixed</option><option value="n2f">See the number → pick the French</option><option value="f2n">See the French → pick the number</option><option value="lis">🎧 Listen → pick the number</option></select></div>
       <div class="fld" id="cVerbF" hidden><label for="cVerb">Verbs to play</label><select id="cVerb"></select>
         <p class="hint" style="margin:4px 0 0">Each question gives an English meaning (e.g. “I would go”); pick the right French form. The wrong answers are the same verb in other tenses.</p></div>
       <div class="fld" id="cTnF"><span class="lbl" id="cTnL">Tenses (pick one or more)</span><div class="chips" id="cTns" role="group" aria-labelledby="cTnL"></div>
@@ -1433,7 +1435,32 @@ function buildVbv(cfg){var R=rng(cfg.seed),names=vbvVerbs(cfg.vb),order=[],turns
     for(var j=0;have.indexOf(tn)<0&&j<ids.length;j++)tn=ids[(ids.indexOf(tn)+1)%ids.length];
     return qVbv(n,R,tn)})}
 window.__vbv={build:function(c){return buildQs(c)},cells:function(n){return vbvCells(n)}};  // used by the browser tests
-function buildQs(cfg){if(cfg.kind==="vbv")return buildVbv(cfg);var R=rng(cfg.seed),tns=tensesOf(cfg),pools={},queues={};
+/* ---------- Numbers questions ---------- */
+// numbers that are easy to mix up with n: next door, ten away, and the 60/70/80/90 families (72 · 92 · 12 · 62)
+function numNear(n,lo,hi,R){var c=[n+1,n-1,n+10,n-10,n+20,n-20];
+  if(n<100){var u=n%20;[u,u+60,u+80,(n%10)+60,(n%10)+70,(n%10)+90].forEach(function(x){c.push(x)})}
+  else if(n<1000)c.push(n+100,n-100,n+80,n-80);else c.push(n+100,n-100,n+80,n+1000);
+  var ok=c.filter(function(x,i,a){return x!==n&&x>=0&&a.indexOf(x)===i}),inR=ok.filter(function(x){return x>=lo&&x<=hi});
+  var pick=shuf(inR,R).concat(shuf(ok.filter(function(x){return inR.indexOf(x)<0}),R));
+  for(var k=1;pick.length<3;k++)[n+k*2,n+k*3].forEach(function(x){if(x!==n&&pick.indexOf(x)<0)pick.push(x)});
+  return pick.slice(0,3)}
+// classic spelling traps, offered as wrong answers when they apply
+function numTrap(n){var w=frNum(n),t=[];if(/vingts$|cents$/.test(w))t.push(w.replace(/s$/,""));
+  if(/ et (un|onze)$/.test(w))t.push(w.replace(/ et /,"-"));
+  if(/^quatre-vingt-/.test(w)||/ quatre-vingt-/.test(w))t.push(w.replace(/quatre-vingt-/,"quatre-vingts-"));
+  if(/cent [a-z]/.test(w)&&!/^cent/.test(w))t.push(w.replace(/cent /,"cents "));return t}
+function qNum(n,style,lo,hi,R){var near=numNear(n,lo,hi,R),opts,ans,say=frNum(n);
+  if(style==="n2f"){var wrong=numTrap(n).concat(near.map(frNum)).filter(function(x,i,a){return x!==say&&a.indexOf(x)===i}).slice(0,3);
+    opts=shuf([say].concat(wrong),R);ans=opts.indexOf(say)}
+  else{opts=shuf([n].concat(near),R).map(String);ans=opts.indexOf(String(n))}
+  return{t:"num",style:style,n:n,verb:style==="n2f"?String(n):style==="f2n"?say:"🎧 Listen",say:say,opts:opts,ans:ans,tname:"Numbers"}}
+function buildNum(cfg){var R=rng(cfg.seed),r=NRANGE[cfg.nr]||NRANGE["0-100"],lo=r[0],hi=r[1],size=hi-lo+1,deck=[],nums=[],styles=[];
+  while(nums.length<cfg.n){if(size<=101){if(!deck.length){for(var i=lo;i<=hi;i++)deck.push(i);deck=shuf(deck,R)}nums.push(deck.pop())}
+    else nums.push(lo+Math.floor(R()*size))}
+  var st=cfg.ns==="n2f"||cfg.ns==="f2n"||cfg.ns==="lis"?[cfg.ns]:["n2f","f2n","lis"];
+  while(styles.length<cfg.n)styles=styles.concat(shuf(st.slice(),R));
+  return nums.map(function(n,i){return qNum(n,styles[i],lo,hi,R)})}
+function buildQs(cfg){if(cfg.kind==="num")return buildNum(cfg);if(cfg.kind==="vbv")return buildVbv(cfg);var R=rng(cfg.seed),tns=tensesOf(cfg),pools={},queues={};
   tns.forEach(function(tn){var all=D[tn],pool=all.filter(function(d){return cfg.set==="all"||(cfg.set==="reg")===gReg(tn,d)});pools[tn]=pool.length?pool:all.slice();queues[tn]=[]});
   var turns=[];while(turns.length<cfg.n)turns=turns.concat(shuf(tns.slice(),R));turns=turns.slice(0,cfg.n);
   return turns.map(function(tn){var all=D[tn];if(!queues[tn].length)queues[tn]=shuf(pools[tn].slice(),R);var d=queues[tn].pop();
@@ -1518,7 +1545,7 @@ function renderLobby(ps){if(ps.length>1)GS.seenOthers=true;if(GS.lastN&&ps.lengt
   $("gCfg").hidden=!isHost;
   $("gWait").hidden=isHost;$("gWait").textContent=h?"You're in! Waiting for "+nm(h)+" (host) to start the quiz.":"Waiting for the host…";
   $("gSpec").hidden=!(h&&h.presence.st==="play"&&GS.ignoreG&&h.presence.g===GS.ignoreG)}
-function startGame(){SND.unlock();var tns=pickedTenses();var cfg={vb:$("cVerb").value,tn:tns[0],tns:tns,set:$("cSet").value,kind:$("cKind").value,n:parseInt($("cN").value,10),qt:parseInt($("cQt").value,10),seed:Math.floor(Math.random()*2147483647)};
+function startGame(){SND.unlock();var tns=pickedTenses();var cfg={nr:$("cNumR").value,ns:$("cNumS").value,vb:$("cVerb").value,tn:tns[0],tns:tns,set:$("cSet").value,kind:$("cKind").value,n:parseInt($("cN").value,10),qt:parseInt($("cQt").value,10),seed:Math.floor(Math.random()*2147483647)};
   var g="g"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36);beginGame(g,cfg,true)}
 function beginGame(g,cfg,asHost){GS.G=g;GS.cfg=cfg;GS.n=cfg.n;GS.qt=Math.min(60,Math.max(5,+cfg.qt||20))*1000;GS.endSnd=null;GS.lastTick=0;GS.qs=buildQs(cfg);GS.i=-1;GS.score=0;GS.correct=0;GS.ms=0;GS.answered=false;GS.adv=false;GS.pending=null;
   var patch={st:"play",g:g,a:0,s:0,c:0,ms:0};if(asHost)patch.cfg=cfg;pres(patch);
@@ -1532,8 +1559,9 @@ function showQ(i){GS.lastTick=0;$("gTime").textContent=Math.round(GS.qt/1000)+"s
   $("gProg").textContent="Question "+(i+1)+" of "+GS.n;$("gScore").textContent=GS.score;$("gBarI").style.width="100%";$("gFb").textContent="";$("gFb").className="fb";
   // Verb by verb asks you to work out the tense from the English, so its tense is only shown after answering
   var tg=$("gTense");tg.hidden=q.t==="mean"||q.t==="vbv";tg.textContent=q.tname||TNAME[q.tn]||"";
-  $("gVerb").textContent=q.t==="listen"?"🎧 Listen":q.verb;$("gEng").textContent=(q.t==="form"||q.t==="vbv")?q.eng:"";$("gPlay").hidden=q.t!=="listen";
-  if(q.t==="listen"){$("gAsk").textContent="Which verb did you hear?";window.SAY.say(q.say)}
+  $("gVerb").textContent=q.t==="listen"?"🎧 Listen":q.verb;$("gEng").textContent=(q.t==="form"||q.t==="vbv")?q.eng:"";$("gPlay").hidden=!(q.t==="listen"||(q.t==="num"&&q.style==="lis"));
+  if(q.t==="num"){tg.hidden=false;$("gAsk").textContent=q.style==="n2f"?"Which is the right French spelling?":q.style==="f2n"?"Which number is this?":"Which number did you hear?";if(q.style==="lis")window.SAY.say(q.say)}
+  else if(q.t==="listen"){$("gAsk").textContent="Which verb did you hear?";window.SAY.say(q.say)}
   else{$("gAsk").innerHTML="";if(q.t==="vbv"){$("gAsk").appendChild(document.createTextNode("How do you say "));var bv=document.createElement("b");bv.textContent="“"+q.prompt+"”";$("gAsk").appendChild(bv);$("gAsk").appendChild(document.createTextNode("?"))}else if(q.t==="form"){$("gAsk").appendChild(document.createTextNode("Which form goes with "));var b=document.createElement("b");b.textContent=q.pron;$("gAsk").appendChild(b);$("gAsk").appendChild(document.createTextNode("?"))}else $("gAsk").textContent="What does it mean?"}
   var m=$("gOpts");m.innerHTML="";q.opts.forEach(function(t,k){var bt=document.createElement("button");bt.textContent=t;bt.onclick=function(){submit(k)};m.appendChild(bt)})}
 function submit(k){if(GS.answered||GS.screen!=="play"||GS.i<0)return;GS.answered=true;GS.picked=k;var q=GS.qs[GS.i],ok=k===q.ans,t=Math.min(Date.now()-GS.shownAt,GS.qt);
@@ -1543,6 +1571,7 @@ function submit(k){if(GS.answered||GS.screen!=="play"||GS.i<0)return;GS.answered
   var bs=$("gOpts").children;for(var j=0;j<bs.length;j++){bs[j].disabled=true;if(j===q.ans)bs[j].className="ok";else if(j===k)bs[j].className="bad"}
   $("gScore").textContent=GS.score;var f=$("gFb");f.className="fb "+(ok?"ok":"bad");f.textContent=k<0?"Time is up. Answer: "+q.opts[q.ans]:(ok?"Correct, +"+pts:"Not quite. Answer: "+q.opts[q.ans]);
   if(q.t==="listen"){$("gEng").textContent="You heard: "+q.say+" ("+q.verb.toLowerCase()+", "+q.eng+")"}
+  if(q.t==="num"){$("gEng").textContent=q.n+" = "+q.say;window.SAY.say(q.say)}
   if(q.t==="vbv"){$("gTense").hidden=false;$("gEng").textContent=q.opts[q.ans]+" = "+q.prompt+" ("+q.tname+")";window.SAY.say(q.say)}
   onNet()}
 function others(){return inGame().filter(function(p){return !p.sameTab&&p.presence.st==="play"})}
@@ -1599,7 +1628,7 @@ function fillVerbPick(){var sel=$("cVerb");if(sel.options.length)return;
   opt(sel,"irr","All irregular verbs (learn these first)");opt(sel,"special","Être, avoir, aller, faire");opt(sel,"reg","Regular verbs");
   var g1=document.createElement("optgroup");g1.label="One irregular verb";vIrr().forEach(function(n){opt(g1,n,n)});sel.appendChild(g1);
   var g2=document.createElement("optgroup");g2.label="One regular verb";vReg().forEach(function(n){opt(g2,n,n)});sel.appendChild(g2)}
-function kindUI(){var v=$("cKind").value==="vbv";$("cVerbF").hidden=!v;$("cTnF").hidden=v;$("cSetF").hidden=v}
+function kindUI(){var k=$("cKind").value,v=k==="vbv",nm=k==="num";$("cVerbF").hidden=!v;$("cNumF").hidden=!nm;$("cTnF").hidden=v||nm;$("cSetF").hidden=v||nm}
 fillVerbPick();$("cKind").addEventListener("change",kindUI);kindUI();
 $("gCreateBtn").onclick=doCreate;[].forEach.call(document.querySelectorAll(".snd"),function(b){b.onclick=SND.toggle});SND.label();$("gCopyLink").onclick=copyLink;$("gJoinBtn").onclick=function(){doJoin()};$("gSoloBtn").onclick=doSolo;$("gStart").onclick=startGame;
 $("gLeave").onclick=leaveRoom;$("gLeave2").onclick=leaveRoom;$("gBack").onclick=backToLobby;
