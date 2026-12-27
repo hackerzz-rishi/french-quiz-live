@@ -322,6 +322,37 @@ const mockSpeech = () => {
     ok(/Correct/.test(await p.textContent("#sfb")), "gérondif: the answer is accepted with or without 'en'");
     await p.click("#tQuick"); await p.click("#nPres");
 
+    // ---- Numbers ----
+    await p.click("#aNum");
+    ok(await p.isVisible("#numbers") && /#numbers$/.test(p.url()), "Numbers tab opens (and has its own link)");
+    const NW = { 0: "zéro", 16: "seize", 17: "dix-sept", 21: "vingt et un", 22: "vingt-deux", 31: "trente et un", 70: "soixante-dix", 71: "soixante et onze", 72: "soixante-douze",
+      79: "soixante-dix-neuf", 80: "quatre-vingts", 81: "quatre-vingt-un", 90: "quatre-vingt-dix", 91: "quatre-vingt-onze", 99: "quatre-vingt-dix-neuf", 100: "cent", 101: "cent un",
+      180: "cent quatre-vingts", 200: "deux cents", 201: "deux cent un", 1000: "mille", 1980: "mille neuf cent quatre-vingts", 2000: "deux mille", 2026: "deux mille vingt-six", 80000: "quatre-vingt mille" };
+    const nwrong = await p.evaluate((W) => Object.keys(W).filter((n) => frNum(+n) !== W[n]).map((n) => n + ": " + frNum(+n)), NW);
+    ok(nwrong.length === 0, "French number spelling is right (soixante et onze, quatre-vingts, deux cent un…)" + (nwrong.length ? ": " + nwrong.join("; ") : ""));
+    const nTry = async (n, typed) => { await p.evaluate((x) => { NUM.cur = x; NUM.done = false; $("na").readOnly = false; $("na").value = ""; }, n); await p.fill("#na", typed); await p.press("#na", "Enter"); return p.textContent("#nfb"); };
+    ok(/Correct/.test(await nTry(72, "soixante douze")) && /Correct/.test(await nTry(21, "vingt-et-un")), "accepts spaces or hyphens, and the 1990 spelling");
+    ok(/check the s/.test(await nTry(80, "quatre-vingt")) && /use “et”/.test(await nTry(21, "vingt-un")), "gives a hint for the missing s and the missing et");
+    await p.click("#nm-lis"); await p.waitForTimeout(300);
+    const nl = await p.evaluate(() => NUM.cur);
+    ok((await lastSaid(p)) === (await p.evaluate((x) => frNum(x), nl)) && !(await p.textContent("#nbig")).includes(String(nl)), "Listening speaks the number without showing it");
+    await p.fill("#na", String(nl)); await p.press("#na", "Enter");
+    ok(/Correct/.test(await p.textContent("#nfb")), "Listening accepts the typed number");
+    await p.click("#nm-say");
+    await p.evaluate(() => { NUM.cur = 71; MIC.start = () => null; MIC.listen = () => Promise.resolve({ text: "71", alts: [], score: null }); });
+    await p.click("#nmic"); await p.waitForTimeout(200);
+    const say1 = await p.textContent("#nfb");
+    await p.click("#nnext"); await p.evaluate(() => { NUM.cur = 71; MIC.listen = () => Promise.resolve({ text: "soixante-onze", alts: [], score: null }); });
+    await p.click("#nmic"); await p.waitForTimeout(200);
+    ok(/Correct/.test(say1) && /Not quite/.test(await p.textContent("#nfb")), "Say it: 71 heard as digits is right, “soixante-onze” is wrong");
+    await p.click("#nm-n2f"); await p.click("#nr-70-99");
+    const inR = []; for (let i = 0; i < 30; i++) { inR.push(await p.evaluate(() => NUM.cur)); await p.click("#nnext"); }
+    ok(inR.every((n) => n >= 70 && n <= 99), "70–99 range only asks 70–99");
+    await p.click("#nm-ref");
+    ok((await p.locator("#nref .ncell").count()) > 100 && /Rules and memory tricks/.test(await p.textContent("#ntrick summary")), "numbers cheat sheet and memory tricks are shown");
+    ok((await tap("#nref .say", /^71 /)) === "soixante et onze", "tapping 71 on the cheat sheet says “soixante et onze”");
+    await p.click("#aPrac");
+
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {
     console.log("FAIL " + e.message); failed++;

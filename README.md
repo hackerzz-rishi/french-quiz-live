@@ -85,3 +85,11 @@ Choose **📖 Verb by verb** as the question type in the lobby, then the verbs t
 être/avoir/aller/faire, the regular verbs, or one specific verb. Each question gives an English meaning in some tense
 (e.g. "I would go") and everyone picks the right French form (j'irais); the wrong answers are the same verb in other
 tenses, so you have to know the tense. The tense is shown only after answering, and the answer is read out.
+
+## Numbers
+The **Numbers** tab teaches French numbers: 0–20, 21–69, 70–99, 0–100, 100–999 and years. Modes: Number → French
+(type the words; spaces, hyphens and the 1990 all-hyphens spelling are accepted, with hints for the missing *s* in
+quatre-vingts / deux cents and the missing *et* in vingt et un), French → number, 🎧 Listening (hear it, type the
+digits), 🎤 Say it (scored for pronunciation by Azure Speech when it is configured) and a tap-to-hear cheat sheet.
+A rules box explains the patterns and the tricks: 70 = 60 + 10, 80 = four twenties, 90 = four twenties + 10.
+Link: `/#numbers`.
