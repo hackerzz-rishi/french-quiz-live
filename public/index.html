@@ -153,7 +153,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 <h1>French verbs</h1>
 <p class="sub">Pick a tense, then practise. Accents are optional by default.</p>
 
-<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aVerb">Verb by verb</button><button id="aNum">Numbers</button><button id="aTime">Time &amp; dates</button><button id="aVoc">Vocabulary</button><button id="aNoun">Nouns</button><button id="aAdj">Adjectives</button><button id="aPlay">Play with friends</button></div>
+<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aVerb">Verb by verb</button><button id="aNum">Numbers</button><button id="aTime">Time &amp; dates</button><button id="aVoc">Vocabulary</button><button id="aNoun">Nouns &amp; articles</button><button id="aAdj">Adjectives</button><button id="aPlay">Play with friends</button></div>
 <div id="practice">
 <div class="tabs tense" id="tenses">
   <button id="nPres" class="on" onclick="setTense('pres')">Present<small>présent</small></button>
@@ -316,7 +316,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 
 <section id="nouns" hidden>
   <div class="card">
-    <p class="q" style="margin-top:0">Nouns</p>
+    <p class="q" style="margin-top:0">Nouns &amp; articles</p>
     <p class="hint">From your nouns handout: masculine or feminine, le / la / l' / les, un / une / des, possessives and ce / cet / cette / ces. Every answer shows the elimination steps.</p>
     <div class="tabs"><button id="nnm-mix" type="button">Mixed</button><button id="nnm-gender" type="button">Masculine or feminine?</button><button id="nnm-def" type="button">le / la / l' / les</button></div>
     <div class="tabs"><button id="nnm-indef" type="button">un / une / des</button><button id="nnm-poss" type="button">mon / ma / mes …</button><button id="nnm-dem" type="button">ce / cet / cette / ces</button></div>
@@ -447,9 +447,9 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
     <p class="hint" id="gDiag"></p>
     <div class="banner" id="gSpec" hidden>A game is in progress. You will join the next one.</div>
     <div id="gCfg" hidden>
-      <div class="fld"><label for="cKind">Questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option><option value="listen">🎧 Listening (hear it, pick the verb)</option><option value="mixall">Mixed with listening</option><option value="vbv">📖 Verb by verb (English → French, every tense)</option><option value="num">🔢 Numbers</option><option value="topic">📝 Exam topics (your worksheet)</option><option value="vocab">📚 Vocabulary (800 words)</option><option value="noun">📦 Nouns (articles, possessives …)</option><option value="adj">🎨 Adjectives</option><option value="time">🕒 Time &amp; dates</option></select></div>
+      <div class="fld"><label for="cKind">Questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option><option value="listen">🎧 Listening (hear it, pick the verb)</option><option value="mixall">Mixed with listening</option><option value="vbv">📖 Verb by verb (English → French, every tense)</option><option value="num">🔢 Numbers</option><option value="topic">📝 Exam topics (your worksheet)</option><option value="vocab">📚 Vocabulary (800 words)</option><option value="noun">📦 Nouns &amp; articles</option><option value="adj">🎨 Adjectives</option><option value="time">🕒 Time &amp; dates</option></select></div>
       <div class="fld" id="cTimeF" hidden><label for="cTimeT">Time &amp; dates topic</label><select id="cTimeT"><option value="mix">Mixed</option><option value="time">Telling the time</option><option value="days">Days of the week</option><option value="months">Months</option><option value="dates">Dates</option><option value="seasons">Seasons</option></select></div>
-      <div class="fld" id="cNounF" hidden><label for="cNounS">Noun questions</label><select id="cNounS"><option value="mix">Mixed</option><option value="gender">Masculine or feminine?</option><option value="def">le / la / l' / les</option><option value="indef">un / une / des</option><option value="poss">Possessives (mon, ma, mes …)</option><option value="dem">ce / cet / cette / ces</option></select></div>
+      <div class="fld" id="cNounF" hidden><label for="cNounS">Nouns &amp; articles questions</label><select id="cNounS"><option value="mix">Mixed</option><option value="gender">Masculine or feminine?</option><option value="def">le / la / l' / les</option><option value="indef">un / une / des</option><option value="poss">Possessives (mon, ma, mes …)</option><option value="dem">ce / cet / cette / ces</option></select></div>
       <div class="fld" id="cAdjF" hidden><label for="cAdjS">Adjective questions</label><select id="cAdjS"><option value="mix">Mixed</option><option value="fem">Masculine → feminine</option><option value="gap">Fill the gap</option><option value="pos">Before or after?</option><option value="mean">Meaning</option><option value="opp">Opposites</option><option value="both">Position changes the meaning</option></select></div>
       <div class="fld" id="cVocF" hidden><label for="cVocT">Vocabulary topic</label><select id="cVocT"></select>
         <label for="cVocS" style="margin-top:8px;display:block">Question style</label><select id="cVocS"><option value="mix">Mixed</option><option value="fr2en">French → pick the English</option><option value="en2fr">English → pick the French</option><option value="listen">🎧 Listen → pick the English</option><option value="gender">le or la?</option></select></div>

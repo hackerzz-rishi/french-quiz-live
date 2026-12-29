@@ -559,7 +559,7 @@ const mockSpeech = () => {
 
     // ---- Nouns ----
     await p.click("#aNoun");
-    ok(await p.isVisible("#nouns") && /#nouns$/.test(p.url()), "Nouns tab opens");
+    ok(await p.isVisible("#nouns") && /#nouns$/.test(p.url()) && (await p.textContent("#aNoun")) === "Nouns & articles", "Nouns & articles tab opens");
     const nb = await p.evaluate(() => { const N = __noun, bad = []; for (const st of ["gender", "def", "indef", "poss", "dem"]) for (let i = 0; i < 600; i++) { const q = N.make(st, Math.random), need = st === "gender" ? 2 : 4;
       if (q.opts.length !== need || new Set(q.opts.map(topicNorm)).size !== need || q.opts.indexOf(q.ans) < 0 || /undefined|NaN/.test(q.prompt + q.ans + q.hint + q.explain)) bad.push(st + ": " + q.prompt); }
       const f = (w) => N.SING.find((n) => n.w === w), x = (w, pl) => ({ n: f(w), pl: !!pl });
