@@ -225,6 +225,19 @@ const mockSpeech = () => {
     const ha = await host.evaluate(() => window.__gs.qs.map((q) => q.verb + "|" + q.opts[q.ans])), aa = await amy.evaluate(() => window.__gs.qs.map((q) => q.verb + "|" + q.opts[q.ans]));
     ok(JSON.stringify(ha) === JSON.stringify(aa) && new Set(await amy.evaluate(() => window.__gs.qs.map((q) => q.tname))).size === 6, "both players get the same adjective questions, all six kinds");
 
+    // ---- Time & dates game ----
+    for (const pg of [host, amy]) { await pg.evaluate(() => { document.getElementById("gLeave").click(); }); await pg.waitForSelector("#gJoin:not([hidden])"); }
+    await host.click("#gCreateBtn"); await host.waitForSelector("#gLobby:not([hidden])");
+    const code8 = (await host.textContent("#gRoomCode")).trim();
+    await amy.fill("#gCode", code8); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
+    await host.waitForFunction(() => !document.getElementById("gStart").disabled);
+    await host.selectOption("#cKind", "time");
+    ok(await host.isVisible("#cTimeF") && await host.isHidden("#cTnF"), "Time & dates game: pick a topic or mixed");
+    await host.selectOption("#cTimeT", "mix"); await host.selectOption("#cN", "20"); await host.click("#gStart");
+    for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
+    const ht2 = await host.evaluate(() => window.__gs.qs.map((q) => q.say + "|" + q.opts[q.ans])), at2 = await amy.evaluate(() => window.__gs.qs.map((q) => q.say + "|" + q.opts[q.ans]));
+    ok(JSON.stringify(ht2) === JSON.stringify(at2) && new Set(await amy.evaluate(() => window.__gs.qs.map((q) => q.tname))).size === 5, "both players get the same questions from all five topics");
+
     // ---- listening practice ----
     const p = await newPage("practice");
     await p.click("#tListen"); await p.waitForTimeout(500);
@@ -509,6 +522,27 @@ const mockSpeech = () => {
     const rt = await p.textContent("#adref");
     ok(/BRAGS/.test(rt) && /Irregular/.test(rt) && /100 opposites/.test(rt) && (await p.locator("#adref table").count()) >= 15, "cheat sheet: rules, irregular forms, BRAGS, topics, meaning changes, 100 opposites");
     await p.click("#adm-fem"); await p.click("#aPrac");
+
+    // ---- Time & dates ----
+    await p.click("#aTime");
+    ok(await p.isVisible("#timedates") && /#time$/.test(p.url()), "Time & dates tab opens");
+    const tdBad = await p.evaluate(() => { const out = []; for (const t of ["time", "days", "months", "dates", "seasons"]) for (let i = 0; i < 600; i++) { const q = __time.make(t, Math.random), need = /this |every /.test(q.opts.join()) ? 2 : 4;
+      if (q.opts.length !== need || new Set(q.opts.map(topicNorm)).size !== need || q.opts.indexOf(q.ans) < 0 || /undefined|NaN/.test(q.prompt + q.ans + q.say + q.explain) || q.opts.some((o) => o !== q.ans && q.accept.some((x) => topicNorm(x) === topicNorm(o)))) out.push(t + ": " + q.prompt); } return out; });
+    ok(tdBad.length === 0, "3,000 time & date questions: right number of different choices, exactly one right" + (tdBad.length ? ": " + tdBad.slice(0, 3).join("; ") : ""));
+    ok((await p.evaluate(() => [[1, 4], [14, 6], [21, 2], [31, 9]].map((x) => __time.dateFr(x[0], x[1])).join("; "))) === "le premier mai; le quatorze juillet; le vingt et un mars; le trente et un octobre", "dates: le premier, then plain numbers");
+    await p.click("#tdt-dates"); await p.click("#tdm-q");
+    await p.evaluate(() => { const s = __time.state; let q; do { q = __time.make("dates", Math.random); } while (q.type !== "type"); s.cur = q; s.done = false; $("tdprompt").textContent = q.prompt; $("tdin").hidden = false; $("tdin").readOnly = false; });
+    const dq = await p.evaluate(() => __time.state.cur);
+    await p.fill("#tdin", dq.ans); await p.press("#tdin", "Enter");
+    ok(/Correct/.test(await p.textContent("#tdfb")) && (await lastSaid(p)) === dq.say, "typed date checked and read aloud (" + dq.prompt + " → " + dq.ans + ")");
+    await p.click("#tdt-time");
+    await p.evaluate(() => { const s = __time.state; let q; do { q = __time.make("time", Math.random); } while (!q.listen); s.cur = q; s.done = false; $("tdplay").hidden = false; });
+    await p.click("#tdhear");
+    ok((await lastSaid(p)) === (await p.evaluate(() => __time.state.cur.say)), "listening: hear the time again");
+    await p.click("#tdt-mix"); await p.click("#tdm-ref");
+    const tr = await p.textContent("#tdref");
+    ok(/moins le quart/.test(tr) && /mercredi/.test(tr) && /premier/.test(tr) && /au printemps/.test(tr) && (await p.locator("#tdref table").count()) >= 8, "cheat sheet: time, days, months, dates and seasons");
+    await p.click("#tdm-q"); await p.click("#tdt-time"); await p.click("#aPrac");
 
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {

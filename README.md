@@ -122,3 +122,10 @@ letter, adjectives by topic, the 12 that change meaning with their position, and
 meaning** (or Mixed), or open the tap-to-hear cheat sheet. In **Play with friends**, choose **🎨 Adjectives**. The
 content is in `public/adjectives-data.js` (a few of the handout's example sentences are corrected; the cheat sheet
 lists them). Link: `/#adjectives`.
+
+## Time & dates
+The **Time & dates** tab covers telling the time (formal 24 h: *Il est treize heures quarante-cinq*; informal 12 h:
+*six heures moins le quart du soir*), days of the week (and *lundi* vs *le lundi*), months, dates (*le premier mai*,
+*le quatorze juillet*) and seasons (*au printemps*, *en été*). Each has typed and multiple-choice questions, listening,
+and a tap-to-hear cheat sheet; **Mixed** combines them. In **Play with friends**, choose **🕒 Time & dates**. The
+questions are in `public/timedates.js` (built on the makers in `public/topics.js`). Link: `/#time`.
