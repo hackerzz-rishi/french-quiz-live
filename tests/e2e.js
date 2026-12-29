@@ -516,7 +516,8 @@ const mockSpeech = () => {
     const stale = await p.evaluate(async () => { const was = MIC.engine; MIC.engine = "azure"; window.__said = [];
       sSay("un"); sSay("deux"); sSay("trois"); await new Promise((r) => setTimeout(r, 2500)); MIC.engine = was;
       return { browser: window.__said.filter((x) => x.lang !== "azure").map((x) => x.t), azure: window.__said.filter((x) => x.lang === "azure").map((x) => x.t) }; });
-    ok(stale.azure.join() === "un,deux,trois" && stale.browser.join() === "trois", "when the Azure voice can't speak, only the latest word falls back to the browser voice (" + stale.browser.join() + ")");
+    // where Azure works (the live site) nothing falls back; where it can't (no key), only the latest word may: never an older one
+    ok(stale.azure.join() === "un,deux,trois" && stale.browser.every((t) => t === "trois"), "an older word is never read out by the fallback voice (fallback said: " + (stale.browser.join() || "nothing") + ")");
     ok(noWhy.length === 0, "every worksheet, practice and game question comes with an explanation" + (noWhy.length ? ": " + noWhy.slice(0, 3).join("; ") : ""));
     ok(keyRes.bad.length === 0 && keyRes.n === 155, "all " + keyRes.n + " worksheet answers match the answer key" + (keyRes.bad.length ? ": " + keyRes.bad.slice(0, 5).join("; ") : ""));
     const genBad = await p.evaluate(() => { const out = []; for (const id of TOPIC_ORDER) for (let i = 0; i < 300; i++) { const q = TOPICS[id].gen(Math.random), need = /tense is/.test(q.ask) ? 3 : /masculine or feminine/.test(q.ask) ? 2 : 4;
