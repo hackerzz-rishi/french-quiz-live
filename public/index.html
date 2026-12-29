@@ -982,10 +982,12 @@ var CAP=(function(){var ctx=null;
       src.connect(proc);proc.connect(c.destination);
       return{pipe:function(f){sink=f;q.forEach(f);q=[]},
         close:function(){if(stopped)return;stopped=true;try{proc.disconnect();src.disconnect()}catch(e){}stream.getTracks().forEach(function(t){t.stop()})}}})}
+  // one sound at a time: a new one stops the one still playing
+  var cur=null;function hush(){if(cur){try{cur.onended=null;cur.stop()}catch(e){}cur=null}}
   function play(buf){var c=unlock();if(!c)return Promise.reject(new Error("no_audio"));
-    return new Promise(function(res,rej){c.decodeAudioData(buf.slice(0),function(ab){var s=c.createBufferSource();s.buffer=ab;s.connect(c.destination);s.onended=function(){res()};s.start(0)},rej)})}
-  return{unlock:unlock,open:open,play:play}})();
-var AZ=(function(){var tok=null,sdkP=null,active=null,voiceCache={};
+    return new Promise(function(res,rej){c.decodeAudioData(buf.slice(0),function(ab){hush();var s=c.createBufferSource();s.buffer=ab;s.connect(c.destination);cur=s;s.onended=function(){if(cur===s)cur=null;res()};s.start(0)},rej)})}
+  return{unlock:unlock,open:open,play:play,hush:hush}})();
+var AZ=(function(){var tok=null,sdkP=null,active=null,voiceCache={},sayN=0;
   function token(){if(tok&&Date.now()<tok.until)return Promise.resolve(tok);
     return fetch("/api/speech/token",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error(r.status===503?"not_configured":"token "+r.status);return r.json()})
       .then(function(j){tok={token:j.token,region:j.region,until:Date.now()+Math.max(30,(j.expiresInSec||540)-30)*1000};return tok})}
@@ -1030,14 +1032,15 @@ var AZ=(function(){var tok=null,sdkP=null,active=null,voiceCache={};
       return once(S,rec,push,stop).then(function(r){return{text:r?r.text:"",score:function(ref){return score(ref,rec0)}}})})},
     stop:function(){if(active){active.end();active=null}},
     // the voice is fetched as audio and played through the sound unlocked by the tap (works on iPad and iPhone)
-    say:function(t,slow){var k=(slow?"s|":"n|")+t;
+    // only the latest request speaks: audio that arrives after a newer request is dropped (it resolves quietly)
+    say:function(t,slow){var k=(slow?"s|":"n|")+t,my=++sayN;CAP.hush();
       var got=voiceCache[k]?Promise.resolve(voiceCache[k]):cfg().then(function(o){var S=o.S;
         o.c.speechSynthesisOutputFormat=S.SpeechSynthesisOutputFormat.Riff24Khz16BitMonoPcm;
         var syn=new S.SpeechSynthesizer(o.c,null);   // null: give the audio back instead of playing it
         var ssml='<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="fr-FR"><voice name="fr-FR-DeniseNeural"><prosody rate="'+(slow?"-40%":"-5%")+'">'+esc(t).replace(/>/g,"&gt;")+"</prosody></voice></speak>";
         return new Promise(function(res,rej){syn.speakSsmlAsync(ssml,function(r){syn.close();
           if(r.audioData&&r.audioData.byteLength){voiceCache[k]=r.audioData;res(r.audioData)}else rej(new Error(r.errorDetails||"tts"))},function(e){syn.close();rej(new Error(String(e)))})})});
-      return got.then(CAP.play)}}})();
+      return got.then(function(a){if(my===sayN)return CAP.play(a)},function(e){if(my===sayN)throw e})}}})();
 var WSR=window.SpeechRecognition||window.webkitSpeechRecognition;
 var MIC={engine:null,cur:null,pending:null,
   detect:function(){if(MIC.engine)return Promise.resolve(MIC.engine);
@@ -1060,7 +1063,8 @@ var MIC={engine:null,cur:null,pending:null,
 window.MIC=MIC;window.AZ=AZ;window.CAP=CAP;
 // load the SDK at launch, once the quiz itself is on screen. The token waits for Speaking: it expires after 10 minutes
 if(document.readyState==="complete")AZ.preload();else window.addEventListener("load",function(){AZ.preload()});
-function sSay(t,slow){SAY.prime();CAP.unlock();if(MIC.engine==="azure")AZ.say(t,slow).catch(function(){SAY.say(t,slow)});else SAY.say(t,slow)}
+// Azure voice where it is set up, else the browser's; if Azure fails, the browser says it, unless something newer was asked for meanwhile
+var sayN=0;function sSay(t,slow){SAY.prime();CAP.unlock();var my=++sayN;if(MIC.engine==="azure")AZ.say(t,slow).catch(function(){if(my===sayN)SAY.say(t,slow)});else SAY.say(t,slow)}
 // compare what was heard with the answer: no accents, punctuation or capitals; elle/on count as il, elles as ils
 function sNorm(s){return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[’‘`]/g,"'").replace(/[-‐‑]/g," ")
   .replace(/[^a-z'œæ ]+/g," ").replace(/'\s+/g,"'").replace(/\b(elle|on)\b/g,"il").replace(/\belles\b/g,"ils").replace(/\s+/g," ").trim()}
