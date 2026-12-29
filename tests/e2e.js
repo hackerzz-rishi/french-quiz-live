@@ -212,6 +212,19 @@ const mockSpeech = () => {
     await amy.waitForTimeout(200);
     ok(JSON.stringify(hv2) === JSON.stringify(av2) && (await amy.textContent("#gVerb")) === "🎧 Listen" && (await lastSaid(amy)) === (await amy.evaluate(() => window.__gs.qs[0].say)), "both players hear the same words from the chosen topic");
 
+    // ---- Adjectives game ----
+    for (const pg of [host, amy]) { await pg.evaluate(() => { document.getElementById("gLeave").click(); }); await pg.waitForSelector("#gJoin:not([hidden])"); }
+    await host.click("#gCreateBtn"); await host.waitForSelector("#gLobby:not([hidden])");
+    const code7 = (await host.textContent("#gRoomCode")).trim();
+    await amy.fill("#gCode", code7); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
+    await host.waitForFunction(() => !document.getElementById("gStart").disabled);
+    await host.selectOption("#cKind", "adj");
+    ok(await host.isVisible("#cAdjF") && await host.isHidden("#cTnF"), "Adjectives game: pick the question style");
+    await host.selectOption("#cAdjS", "mix"); await host.selectOption("#cN", "20"); await host.click("#gStart");
+    for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
+    const ha = await host.evaluate(() => window.__gs.qs.map((q) => q.verb + "|" + q.opts[q.ans])), aa = await amy.evaluate(() => window.__gs.qs.map((q) => q.verb + "|" + q.opts[q.ans]));
+    ok(JSON.stringify(ha) === JSON.stringify(aa) && new Set(await amy.evaluate(() => window.__gs.qs.map((q) => q.tname))).size === 6, "both players get the same adjective questions, all six kinds");
+
     // ---- listening practice ----
     const p = await newPage("practice");
     await p.click("#tListen"); await p.waitForTimeout(500);
@@ -432,8 +445,6 @@ const mockSpeech = () => {
     await p.click("#aPrac");
 
     // ---- Exam topics ----
-    await p.click("#aTop");
-    ok(await p.isVisible("#topics") && /#exam$/.test(p.url()) && (await p.locator("#tpicks button").count()) === 12, "Exam topics tab opens with all 12 worksheet topics");
     const keyRes = await p.evaluate(([KEY, ACCEPT, REFUSE]) => { const out = { n: 0, bad: [] }, R = Math.random, ok = (q, a) => q.accept.some((x) => topicNorm(x) === topicNorm(a));
       for (const id of TOPIC_ORDER) { const items = TOPICS[id].exam(R); if (items.length !== KEY[id].length) out.bad.push(id + " has " + items.length + " questions");
         items.forEach((q, i) => { out.n++; if (topicNorm(q.ans) !== topicNorm(KEY[id][i])) out.bad.push(id + " #" + (i + 1) + ": " + q.ans + " ≠ " + KEY[id][i]);
@@ -445,21 +456,7 @@ const mockSpeech = () => {
     const genBad = await p.evaluate(() => { const out = []; for (const id of TOPIC_ORDER) for (let i = 0; i < 300; i++) { const q = TOPICS[id].gen(Math.random), need = /tense is/.test(q.ask) ? 3 : /masculine or feminine/.test(q.ask) ? 2 : 4;
         if (q.opts.length !== need || new Set(q.opts.map(topicNorm)).size !== need || q.opts.indexOf(q.ans) < 0 || /undefined|NaN/.test(q.prompt + q.ans) || q.opts.some((o) => o !== q.ans && q.accept.some((a) => topicNorm(a) === topicNorm(o)))) out.push(id + ": " + q.prompt); } return out; });
     ok(genBad.length === 0, "3,600 More-practice questions are well formed" + (genBad.length ? ": " + genBad.slice(0, 3).join("; ") : ""));
-    await p.click("#tp-time12"); await p.click("#ts-exam");
-    await p.fill("#ta", "Il est sept heures et quart du matin"); await p.press("#ta", "Enter");
-    ok(/Correct/.test(await p.textContent("#tfb")) && (await lastSaid(p)) === "Il est sept heures et quart du matin.", "typed answer checked, then read aloud");
-    await p.press("#ta", "Enter"); await p.fill("#ta", "deux heures et demie de l apres midi"); await p.press("#ta", "Enter");
-    ok(/check the accents/.test(await p.textContent("#tfb")), "missing accents and apostrophes: right, with a reminder");
-    await p.press("#ta", "Enter"); await p.fill("#ta", "cinq heures quarante-cinq du soir"); await p.press("#ta", "Enter");
-    ok(/Not quite/.test(await p.textContent("#tfb")) && /moins le quart/.test(await p.textContent("#tshow")), "wrong answer shows the right one (six heures moins le quart du soir)");
-    await p.click("#tp-dem");
-    await p.locator("#tm button", { hasText: /^cette$/ }).click();
-    ok(/Correct/.test(await p.textContent("#tfb")) && /feminine/.test(await p.textContent("#twhy")), "multiple-choice topic (ce / cet / cette / ces) with an explanation");
-    await p.click("#ts-more");
-    ok(/More practice/.test(await p.textContent("#tprog")), "More practice makes new questions");
-    await p.click("#tp-adj"); await p.click("#ts-ref");
-    ok(/BRAGS/.test(await p.textContent("#tref")) && (await p.locator("#tref .tkey li").count()) === 10, "cheat sheet has the rules, memory trick and the worksheet answers");
-    await p.click("#ts-exam"); await p.click("#aPrac");
+    ok(await p.locator("#aTop, #topics").count() === 0, "no Exam topics tab (its questions are in Play with friends)");
 
     // ---- Vocabulary (800 words) ----
     await p.click("#aVoc");
@@ -486,6 +483,32 @@ const mockSpeech = () => {
       const need = /le or la/.test(q.ask) ? 2 : 4; if (q.opts.length !== need || new Set(q.opts.map(topicNorm)).size !== need || q.opts.indexOf(q.ans) < 0) out.push(q.prompt); }); return out; });
     ok(vg.length === 0, "600 vocabulary game questions have the right number of different choices" + (vg.length ? ": " + vg.slice(0, 3).join("; ") : ""));
     await p.click("#vcm-fr2en"); await p.click("#vct-0"); await p.click("#vck-all"); await p.click("#aPrac");
+
+    // ---- Adjectives ----
+    await p.click("#aAdj");
+    ok(await p.isVisible("#adjectives") && /#adjectives$/.test(p.url()), "Adjectives tab opens");
+    const ad = await p.evaluate(() => { const J = __adj, bad = [];
+      for (const st of ["fem", "gap", "pos", "mean", "opp", "both"]) for (let i = 0; i < 500; i++) { const q = J.make(st, Math.random), need = st === "pos" || st === "both" ? 2 : 4;
+        if (q.opts.length !== need || new Set(q.opts.map(topicNorm)).size !== need || q.opts.indexOf(q.ans) < 0 || /undefined|NaN/.test(q.prompt + q.ans + q.explain) || (st === "gap" && q.prompt.split("……").length !== 2)) bad.push(st + ": " + q.prompt); }
+      const f = (m) => J.LIST.find((x) => x.m === m).f;
+      return { bad, forms: [f("heureux"), f("blanc"), f("cher"), f("actif"), f("cruel"), f("bon"), f("canadien"), f("beau"), f("vieux"), f("frais"), f("long"), f("gentil"), f("facile")].join(" "),
+        opp: J.OPP["grand"].join() + "|" + J.OPP["facile"].join(), n: [J.LIST.length, J.SENT.length, J.POS.length].join() }; });
+    ok(ad.bad.length === 0, "3,000 adjective questions: right number of different choices, one right" + (ad.bad.length ? ": " + ad.bad.slice(0, 3).join("; ") : ""));
+    ok(ad.forms === "heureuse blanche chère active cruelle bonne canadienne belle vieille fraîche longue gentille facile", "feminine forms follow the handout's rules (" + ad.forms + ")");
+    ok(ad.opp === "petit|difficile,compliqué", "opposites from the handout (both opposites of facile count)");
+    await p.click("#adm-gap");
+    await p.evaluate(() => { const st = __adj.state; st.cur = __adj.make("gap", () => 0); st.done = false; $("adprompt").textContent = st.cur.prompt; $("adin").readOnly = false; });
+    const gq = await p.evaluate(() => __adj.state.cur);
+    await p.fill("#adin", gq.ans); await p.press("#adin", "Enter");
+    ok(/Correct/.test(await p.textContent("#adfb")) && (await lastSaid(p)) === gq.say, "fill the gap: typed answer checked, sentence read aloud (" + gq.prompt + " → " + gq.ans + ")");
+    await p.click("#adm-pos");
+    ok((await p.locator("#adopts button").count()) === 2, "before or after? gives two choices");
+    await p.locator("#adopts button").nth(await p.evaluate(() => __adj.state.cur.opts.indexOf(__adj.state.cur.ans))).click();
+    ok(/Correct/.test(await p.textContent("#adfb")) && (await p.textContent("#adwhy")).length > 10, "the right order is accepted, with the reason");
+    await p.click("#adm-ref");
+    const rt = await p.textContent("#adref");
+    ok(/BRAGS/.test(rt) && /Irregular/.test(rt) && /100 opposites/.test(rt) && (await p.locator("#adref table").count()) >= 15, "cheat sheet: rules, irregular forms, BRAGS, topics, meaning changes, 100 opposites");
+    await p.click("#adm-fem"); await p.click("#aPrac");
 
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {
