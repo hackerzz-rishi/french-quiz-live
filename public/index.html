@@ -152,7 +152,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 <h1>French verbs</h1>
 <p class="sub">Pick a tense, then practise. Accents are optional by default.</p>
 
-<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aVerb">Verb by verb</button><button id="aNum">Numbers</button><button id="aTop">Exam topics</button><button id="aVoc">Vocabulary</button><button id="aPlay">Play with friends</button></div>
+<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aVerb">Verb by verb</button><button id="aNum">Numbers</button><button id="aVoc">Vocabulary</button><button id="aPlay">Play with friends</button></div>
 <div id="practice">
 <div class="tabs tense" id="tenses">
   <button id="nPres" class="on" onclick="setTense('pres')">Present<small>présent</small></button>
@@ -310,31 +310,6 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
     <div class="row"><button class="primary" id="vccheck" type="button">Check</button><button id="vcnext" type="button">Skip</button></div>
   </div>
   <div class="card" id="vcref" hidden></div>
-</section>
-
-<section id="topics" hidden>
-  <div class="card">
-    <p class="q" style="margin-top:0">Exam topics</p>
-    <p class="hint">Every topic from your worksheet. <b>Worksheet questions</b> are exactly the ones on your paper; <b>More practice</b> makes new ones with the same rules.</p>
-    <div id="tpicks"></div>
-    <div class="tabs" id="tsets" style="margin-top:12px"><button id="ts-exam" type="button" class="on">📝 Worksheet questions</button><button id="ts-more" type="button">More practice</button><button id="ts-ref" type="button">Cheat sheet</button></div>
-    <label class="opts"><input type="checkbox" id="tmc"> Pick from choices instead of typing</label>
-  </div>
-  <div class="card" id="tquiz">
-    <p class="vinfo" id="ttitle"></p>
-    <div class="stats"><span>Score <b id="tps">0</b>/<b id="tpt">0</b></span><span>Streak <b id="tpk">0</b></span><span>Best <b id="tpb">0</b></span></div>
-    <p class="hint" id="tprog"></p>
-    <p class="q" id="tq"></p>
-    <p class="verb sm" id="tp"></p>
-    <p class="eng" id="th"></p>
-    <input type="text" id="ta" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Your answer">
-    <div class="mc" id="tm"></div>
-    <div class="fb" id="tfb" aria-live="polite"></div>
-    <p class="heard" id="tshow"></p>
-    <p class="hint" id="twhy"></p>
-    <div class="row"><button class="primary" id="tcheck" type="button">Check</button><button id="tnext" type="button">Skip</button></div>
-  </div>
-  <div class="card" id="tref" hidden></div>
 </section>
 
 <section id="numbers" hidden>
@@ -1681,12 +1656,11 @@ function onNet(){if(!ROOM)return;var ps=players(),h=hostOf(ps);updConn();
 /* ---------- wiring ---------- */
 function app(m){$("practice").hidden=(m!=="prac");$("play").hidden=(m!=="play");$("verbs").hidden=(m!=="verb");$("numbers").hidden=(m!=="num");$("aNum").className=(m==="num"?"on":"");
   $("vocab").hidden=(m!=="voc");$("aVoc").className=(m==="voc"?"on":"");if(m==="voc"){window.openVocab();try{history.replaceState(null,"","#vocab")}catch(e){}}else if(location.hash==="#vocab"){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
-  $("topics").hidden=(m!=="top");$("aTop").className=(m==="top"?"on":"");if(m==="top"){window.openTopics();try{history.replaceState(null,"","#exam")}catch(e){}}else if(location.hash==="#exam"){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
   if(m==="num"){window.openNumbers();try{history.replaceState(null,"","#numbers")}catch(e){}}else if(location.hash==="#numbers"){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
   $("aPrac").className=(m==="prac"?"on":"");$("aPlay").className=(m==="play"?"on":"");$("aVerb").className=(m==="verb"?"on":"");
   if(m==="verb")window.renderVerbView();else if(/^#verb-/.test(location.hash)){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}}
-$("aPrac").onclick=function(){app("prac")};$("aPlay").onclick=function(){app("play")};$("aVerb").onclick=function(){app("verb")};$("aNum").onclick=function(){app("num")};$("aTop").onclick=function(){app("top")};$("aVoc").onclick=function(){app("voc")};
-if(/^#verb-/.test(location.hash))app("verb");else if(location.hash==="#numbers")app("num");else if(location.hash==="#exam")app("top");else if(location.hash==="#vocab")app("voc");
+$("aPrac").onclick=function(){app("prac")};$("aPlay").onclick=function(){app("play")};$("aVerb").onclick=function(){app("verb")};$("aNum").onclick=function(){app("num")};$("aVoc").onclick=function(){app("voc")};
+if(/^#verb-/.test(location.hash))app("verb");else if(location.hash==="#numbers")app("num");else if(location.hash==="#exam")app("prac");else if(location.hash==="#vocab")app("voc");
 $("gSay").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say)};$("gSlow").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say,true)};
 var TNAME={pres:"Présent",past:"Passé composé",fut:"Futur simple",fpro:"Futur proche",prec:"Passé récent",impv:"Impératif",imp:"Imparfait",cond:"Conditionnel",ger:"Gérondif"};
 var PICK={pres:true};try{var sv0=JSON.parse(localStorage.getItem("fq-tenses")||"null");if(sv0&&sv0.length){PICK={};sv0.forEach(function(t){if(TNAME[t])PICK[t]=true})}}catch(e){}

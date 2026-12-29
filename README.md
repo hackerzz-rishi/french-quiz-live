@@ -100,18 +100,12 @@ and a style: see the number → pick the French, see the French → pick the num
 Wrong answers are numbers that are easy to mix up (72 · 92 · 62 · 12) and classic spelling traps (quatre-vingt without
 the s, vingt-un without et). After answering, the number is shown in words and read out.
 
-## Exam topics
-The **Exam topics** tab covers every topic on the class worksheet (Étoile French Academy, A1): numbers, formal
-(24 h) and informal (12 h) time, days, months & seasons, infinitive verbs, sentences in the présent / passé composé /
-futur simple, identifying the tense, adjective placement (BRAGS) and agreement, comparatives and superlatives,
-demonstratives (ce, cet, cette, ces) and 50 nouns with their article. Each topic has:
-- **📝 Worksheet questions**: exactly the worksheet's questions, in order;
-- **More practice**: new questions built from the same rules;
-- **Cheat sheet**: the rules, a memory trick, and the worksheet's answers (tap to hear).
-Answers can be typed (missing accents or apostrophes count, with a reminder) or picked from choices, and every answer
-comes with a short explanation. In **Play with friends**, choose **📝 Exam topics** and one topic or the whole
-worksheet mixed. The questions live in `public/topics.js`; the browser tests check all 155 worksheet answers against a
-hand-written answer key. Link: `/#exam`.
+## Exam topics (in Play with friends)
+In **Play with friends**, choose **📝 Exam topics** and one topic or the whole class worksheet mixed: numbers, formal
+and informal time, days, months & seasons, infinitives, sentences in présent / passé composé / futur simple, identify
+the tense, BRAGS adjectives, comparatives and superlatives, ce / cet / cette / ces, and 50 nouns with their article.
+The worksheet's own questions come first; every answer has an explanation. The questions live in `public/topics.js`;
+the browser tests check all 155 worksheet answers against a hand-written answer key.
 
 ## Vocabulary (800 words)
 The **Vocabulary** tab has the 800 words of the class handout "800 Essential French Vocabulary by Topic (DELF A1, A2,

@@ -432,8 +432,6 @@ const mockSpeech = () => {
     await p.click("#aPrac");
 
     // ---- Exam topics ----
-    await p.click("#aTop");
-    ok(await p.isVisible("#topics") && /#exam$/.test(p.url()) && (await p.locator("#tpicks button").count()) === 12, "Exam topics tab opens with all 12 worksheet topics");
     const keyRes = await p.evaluate(([KEY, ACCEPT, REFUSE]) => { const out = { n: 0, bad: [] }, R = Math.random, ok = (q, a) => q.accept.some((x) => topicNorm(x) === topicNorm(a));
       for (const id of TOPIC_ORDER) { const items = TOPICS[id].exam(R); if (items.length !== KEY[id].length) out.bad.push(id + " has " + items.length + " questions");
         items.forEach((q, i) => { out.n++; if (topicNorm(q.ans) !== topicNorm(KEY[id][i])) out.bad.push(id + " #" + (i + 1) + ": " + q.ans + " ≠ " + KEY[id][i]);
@@ -445,21 +443,7 @@ const mockSpeech = () => {
     const genBad = await p.evaluate(() => { const out = []; for (const id of TOPIC_ORDER) for (let i = 0; i < 300; i++) { const q = TOPICS[id].gen(Math.random), need = /tense is/.test(q.ask) ? 3 : /masculine or feminine/.test(q.ask) ? 2 : 4;
         if (q.opts.length !== need || new Set(q.opts.map(topicNorm)).size !== need || q.opts.indexOf(q.ans) < 0 || /undefined|NaN/.test(q.prompt + q.ans) || q.opts.some((o) => o !== q.ans && q.accept.some((a) => topicNorm(a) === topicNorm(o)))) out.push(id + ": " + q.prompt); } return out; });
     ok(genBad.length === 0, "3,600 More-practice questions are well formed" + (genBad.length ? ": " + genBad.slice(0, 3).join("; ") : ""));
-    await p.click("#tp-time12"); await p.click("#ts-exam");
-    await p.fill("#ta", "Il est sept heures et quart du matin"); await p.press("#ta", "Enter");
-    ok(/Correct/.test(await p.textContent("#tfb")) && (await lastSaid(p)) === "Il est sept heures et quart du matin.", "typed answer checked, then read aloud");
-    await p.press("#ta", "Enter"); await p.fill("#ta", "deux heures et demie de l apres midi"); await p.press("#ta", "Enter");
-    ok(/check the accents/.test(await p.textContent("#tfb")), "missing accents and apostrophes: right, with a reminder");
-    await p.press("#ta", "Enter"); await p.fill("#ta", "cinq heures quarante-cinq du soir"); await p.press("#ta", "Enter");
-    ok(/Not quite/.test(await p.textContent("#tfb")) && /moins le quart/.test(await p.textContent("#tshow")), "wrong answer shows the right one (six heures moins le quart du soir)");
-    await p.click("#tp-dem");
-    await p.locator("#tm button", { hasText: /^cette$/ }).click();
-    ok(/Correct/.test(await p.textContent("#tfb")) && /feminine/.test(await p.textContent("#twhy")), "multiple-choice topic (ce / cet / cette / ces) with an explanation");
-    await p.click("#ts-more");
-    ok(/More practice/.test(await p.textContent("#tprog")), "More practice makes new questions");
-    await p.click("#tp-adj"); await p.click("#ts-ref");
-    ok(/BRAGS/.test(await p.textContent("#tref")) && (await p.locator("#tref .tkey li").count()) === 10, "cheat sheet has the rules, memory trick and the worksheet answers");
-    await p.click("#ts-exam"); await p.click("#aPrac");
+    ok(await p.locator("#aTop, #topics").count() === 0, "no Exam topics tab (its questions are in Play with friends)");
 
     // ---- Vocabulary (800 words) ----
     await p.click("#aVoc");
