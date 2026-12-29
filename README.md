@@ -112,3 +112,10 @@ Answers can be typed (missing accents or apostrophes count, with a reminder) or 
 comes with a short explanation. In **Play with friends**, choose **📝 Exam topics** and one topic or the whole
 worksheet mixed. The questions live in `public/topics.js`; the browser tests check all 155 worksheet answers against a
 hand-written answer key. Link: `/#exam`.
+
+## Vocabulary (800 words)
+The **Vocabulary** tab has the 800 words of the class handout "800 Essential French Vocabulary by Topic (DELF A1, A2,
+B1)": 10 topics × 80 words (48 nouns, 16 verbs, 16 adjectives). Filter by topic and word type, then practise French →
+English, English → French (nouns need their article; la / une and either form of a pair count), le or la?, and
+🎧 Listening, or open the tap-to-hear cheat sheet. In **Play with friends**, choose **📚 Vocabulary**, a topic and a
+question style. The words are in `public/vocab-data.js`, generated from the handout's text. Link: `/#vocab`.
