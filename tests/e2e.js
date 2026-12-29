@@ -28,6 +28,9 @@ const KEY = {
 const ACCEPT = {sentences:[[8,"Je suis venue de l'école."],[15,"J'ai vu mon amie."]],adj:[[9,"des nouveaux amis"]],comp:[[6,"la fille la plus intelligente"]],time12:[[1,"deux heures et demie de l'après-midi"]],vocab:[[11,"un avion"],[0,"une chambre"],[10,"l'autobus"]],months:[[0,"printemps"]]};
 const REFUSE = {sentences:[[10,"Elle a allé au marché."],[10,"Elle est allé au marché."]],adj:[[0,"un garçon petit"],[2,"une beau fleur"]],comp:[[7,"plus bon que"]],vocab:[[0,"le chambre"],[11,"la avion"]],time12:[[2,"Il est cinq heures quarante-cinq du soir."]],dem:[[2,"ce"]]};
 
+// Play with friends: play just one topic (the topic buttons are a multi-select)
+async function onlyKind(pg, k) { await pg.click("#cKOne"); if (k !== "verbs") { await pg.click("#cK-" + k); await pg.click("#cK-verbs"); } }
+
 let failed = 0;
 const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) failed++; };
 
@@ -136,7 +139,7 @@ const mockSpeech = () => {
     const code3 = (await host.textContent("#gRoomCode")).trim();
     await amy.fill("#gCode", code3); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
     await host.waitForFunction(() => !document.getElementById("gStart").disabled);
-    await host.selectOption("#cKind", "vbv");
+    await onlyKind(host, "vbv");
     ok(await host.isVisible("#cVerbF") && await host.isHidden("#cTnF") && await host.isHidden("#cSetF"), "Verb by verb shows the verb picker instead of tenses");
     ok((await host.inputValue("#cVerb")) === "irr", "Verb by verb defaults to the irregular verbs");
     await host.selectOption("#cVerb", "Aller"); await host.selectOption("#cN", "10"); await host.click("#gStart");
@@ -164,7 +167,7 @@ const mockSpeech = () => {
     const code4 = (await host.textContent("#gRoomCode")).trim();
     await amy.fill("#gCode", code4); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
     await host.waitForFunction(() => !document.getElementById("gStart").disabled);
-    await host.selectOption("#cKind", "num");
+    await onlyKind(host, "num");
     ok(await host.isVisible("#cNumF") && await host.isHidden("#cTnF") && await host.isHidden("#cVerbF"), "Numbers shows the number settings instead of tenses or verbs");
     await host.selectOption("#cNumR", "70-99"); await host.selectOption("#cNumS", "lis"); await host.selectOption("#cN", "10"); await host.click("#gStart");
     for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
@@ -188,7 +191,7 @@ const mockSpeech = () => {
     const code5 = (await host.textContent("#gRoomCode")).trim();
     await amy.fill("#gCode", code5); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
     await host.waitForFunction(() => !document.getElementById("gStart").disabled);
-    await host.selectOption("#cKind", "topic");
+    await onlyKind(host, "topic");
     ok(await host.isVisible("#cTopF") && await host.isHidden("#cTnF") && (await host.locator("#cTop option").count()) === 13, "Exam topics game shows a topic picker (whole worksheet or one topic)");
     await host.selectOption("#cTop", "all"); await host.selectOption("#cN", "20"); await host.click("#gStart");
     for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
@@ -204,7 +207,7 @@ const mockSpeech = () => {
     const code6 = (await host.textContent("#gRoomCode")).trim();
     await amy.fill("#gCode", code6); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
     await host.waitForFunction(() => !document.getElementById("gStart").disabled);
-    await host.selectOption("#cKind", "vocab");
+    await onlyKind(host, "vocab");
     ok(await host.isVisible("#cVocF") && (await host.locator("#cVocT option").count()) === 11, "Vocabulary game: pick one of the 10 topics or all of them");
     await host.selectOption("#cVocT", "3"); await host.selectOption("#cVocS", "listen"); await host.selectOption("#cN", "10"); await host.click("#gStart");
     for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
@@ -218,7 +221,7 @@ const mockSpeech = () => {
     const code7 = (await host.textContent("#gRoomCode")).trim();
     await amy.fill("#gCode", code7); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
     await host.waitForFunction(() => !document.getElementById("gStart").disabled);
-    await host.selectOption("#cKind", "adj");
+    await onlyKind(host, "adj");
     ok(await host.isVisible("#cAdjF") && await host.isHidden("#cTnF"), "Adjectives game: pick the question style");
     await host.selectOption("#cAdjS", "mix"); await host.selectOption("#cN", "20"); await host.click("#gStart");
     for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
@@ -231,7 +234,7 @@ const mockSpeech = () => {
     const code8 = (await host.textContent("#gRoomCode")).trim();
     await amy.fill("#gCode", code8); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
     await host.waitForFunction(() => !document.getElementById("gStart").disabled);
-    await host.selectOption("#cKind", "time");
+    await onlyKind(host, "time");
     ok(await host.isVisible("#cTimeF") && await host.isHidden("#cTnF"), "Time & dates game: pick a topic or mixed");
     await host.selectOption("#cTimeT", "mix"); await host.selectOption("#cN", "20"); await host.click("#gStart");
     for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
@@ -244,12 +247,33 @@ const mockSpeech = () => {
     const code9 = (await host.textContent("#gRoomCode")).trim();
     await amy.fill("#gCode", code9); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
     await host.waitForFunction(() => !document.getElementById("gStart").disabled);
-    await host.selectOption("#cKind", "noun");
+    await onlyKind(host, "noun");
     ok(await host.isVisible("#cNounF") && await host.isHidden("#cTnF"), "Nouns game: pick the question type or mixed");
     await host.selectOption("#cNounS", "mix"); await host.selectOption("#cN", "20"); await host.click("#gStart");
     for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
     const hNoun = await host.evaluate(() => window.__gs.qs.map((q) => q.say + "|" + q.opts[q.ans])), aNoun = await amy.evaluate(() => window.__gs.qs.map((q) => q.say + "|" + q.opts[q.ans]));
     ok(JSON.stringify(hNoun) === JSON.stringify(aNoun) && new Set(await amy.evaluate(() => window.__gs.qs.map((q) => q.tname))).size === 5, "both players get the same noun questions, all five kinds");
+
+    // ---- several topics in one game ----
+    for (const pg of [host, amy]) { await pg.evaluate(() => { document.getElementById("gLeave").click(); }); await pg.waitForSelector("#gJoin:not([hidden])"); }
+    await host.click("#gCreateBtn"); await host.waitForSelector("#gLobby:not([hidden])");
+    const code10 = (await host.textContent("#gRoomCode")).trim();
+    await amy.fill("#gCode", code10); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
+    await host.waitForFunction(() => !document.getElementById("gStart").disabled);
+    await host.click("#cKAll");
+    ok((await host.locator("#cKinds button.on").count()) === 8 && await host.isVisible("#cTnF") && await host.isVisible("#cNumF") && await host.isVisible("#cVocF") && await host.isVisible("#cNounF") && /8 topics/.test(await host.textContent("#cKHint")),
+      "All topics: every topic is picked and each topic's settings are shown");
+    await host.click("#cK-vbv"); await host.click("#cK-topic");
+    ok((await host.locator("#cKinds button.on").count()) === 6 && await host.isHidden("#cVerbF") && await host.isHidden("#cTopF"), "topics can be unpicked one by one (their settings hide)");
+    await host.selectOption("#cNounS", "dem"); await host.selectOption("#cNumS", "f2n");
+    await host.selectOption("#cN", "20"); await host.click("#gStart");
+    for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
+    const hm = await host.evaluate(() => window.__gs.qs.map((q) => q.kind + "|" + (q.say || q.verb) + "|" + q.opts[q.ans])), am = await amy.evaluate(() => window.__gs.qs.map((q) => q.kind + "|" + (q.say || q.verb) + "|" + q.opts[q.ans]));
+    const mk = await amy.evaluate(() => { const qs = window.__gs.qs, c = {}; qs.forEach((q) => { c[q.kind] = (c[q.kind] || 0) + 1; });
+      return { counts: Object.values(c), kinds: Object.keys(c).sort().join(), nouns: qs.filter((q) => q.kind === "noun").every((q) => q.tname === "ce / cet / cette / ces"), ok: qs.every((q) => q.opts && q.opts.length >= 2 && q.ans >= 0) }; });
+    ok(JSON.stringify(hm) === JSON.stringify(am) && hm.length === 20, "both players get the same 20 questions");
+    ok(mk.kinds === "adj,noun,num,time,verbs,vocab" && Math.max(...mk.counts) - Math.min(...mk.counts) <= 1 && mk.ok, "questions are shared out evenly over the 6 picked topics (" + mk.counts.join("/") + ")");
+    ok(mk.nouns, "each topic keeps its own setting (Nouns: only ce / cet / cette / ces)");
 
     // ---- listening practice ----
     const p = await newPage("practice");

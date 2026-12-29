@@ -137,3 +137,9 @@ ending: -age, -isme, -é masculine; -tion, -sion, -té, consonant + e feminine, 
 demonstratives (ce, cet, cette, ces). Every answer is explained with the handout's elimination steps (singular or
 plural? → vowel? → masculine or feminine?). Nouns come from the handout and the 800-word list. Also in **Play with
 friends** as **📦 Nouns & articles**. The code is in `public/nouns.js`. Link: `/#nouns`.
+
+## Play with friends: several topics in one game
+In the lobby, **Topics** is a multi-select: pick any of Verb tenses, Verb by verb, Numbers, Time & dates, Vocabulary,
+Nouns & articles, Adjectives and Exam topics, or **All topics**. Each picked topic shows its own settings (tenses,
+vocabulary topic, question style …). The questions are shared out evenly between the picked topics and mixed; every
+player gets the same ones.
