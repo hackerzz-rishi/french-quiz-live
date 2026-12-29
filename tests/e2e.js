@@ -198,6 +198,20 @@ const mockSpeech = () => {
     await amy.locator("#gOpts button").nth(await amy.evaluate(() => window.__gs.qs[0].ans)).click();
     ok(/Correct/.test(await amy.textContent("#gFb")) && (await amy.textContent("#gEng")).length > 10 && await amy.isVisible("#gTense"), "right answer accepted, with the topic name and an explanation");
 
+    // ---- Vocabulary game ----
+    for (const pg of [host, amy]) { await pg.evaluate(() => { document.getElementById("gLeave").click(); }); await pg.waitForSelector("#gJoin:not([hidden])"); }
+    await host.click("#gCreateBtn"); await host.waitForSelector("#gLobby:not([hidden])");
+    const code6 = (await host.textContent("#gRoomCode")).trim();
+    await amy.fill("#gCode", code6); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
+    await host.waitForFunction(() => !document.getElementById("gStart").disabled);
+    await host.selectOption("#cKind", "vocab");
+    ok(await host.isVisible("#cVocF") && (await host.locator("#cVocT option").count()) === 11, "Vocabulary game: pick one of the 10 topics or all of them");
+    await host.selectOption("#cVocT", "3"); await host.selectOption("#cVocS", "listen"); await host.selectOption("#cN", "10"); await host.click("#gStart");
+    for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
+    const hv2 = await host.evaluate(() => window.__gs.qs.map((q) => q.say + "|" + q.opts[q.ans])), av2 = await amy.evaluate(() => window.__gs.qs.map((q) => q.say + "|" + q.opts[q.ans]));
+    await amy.waitForTimeout(200);
+    ok(JSON.stringify(hv2) === JSON.stringify(av2) && (await amy.textContent("#gVerb")) === "🎧 Listen" && (await lastSaid(amy)) === (await amy.evaluate(() => window.__gs.qs[0].say)), "both players hear the same words from the chosen topic");
+
     // ---- listening practice ----
     const p = await newPage("practice");
     await p.click("#tListen"); await p.waitForTimeout(500);
@@ -446,6 +460,32 @@ const mockSpeech = () => {
     await p.click("#tp-adj"); await p.click("#ts-ref");
     ok(/BRAGS/.test(await p.textContent("#tref")) && (await p.locator("#tref .tkey li").count()) === 10, "cheat sheet has the rules, memory trick and the worksheet answers");
     await p.click("#ts-exam"); await p.click("#aPrac");
+
+    // ---- Vocabulary (800 words) ----
+    await p.click("#aVoc");
+    const vd = await p.evaluate(() => { const W = __vocab.W, by = (n) => W.find((w) => w.n === n), acc = (n, a) => __vocab.accepted(by(n)).some((x) => topicNorm(x) === topicNorm(a));
+      return { count: W.length, per: [...Array(10)].map((_, i) => W.filter((w) => w.t === i + 1).length).every((c) => c === 80),
+        kinds: [...Array(10)].every((_, i) => W.filter((w) => w.t === i + 1 && w.k === "n").length === 48 && W.filter((w) => w.t === i + 1 && w.k === "v").length === 16),
+        spot: [by(1).fr + "=" + by(1).en, by(109).fr + "=" + by(109).g, by(400).fr, by(800).fr].join(" | "),
+        acc: [acc(92, "la chambre"), acc(92, "une chambre"), acc(109, "une armoire"), acc(206, "le menu"), acc(66, "vieille"), acc(49, "s'appeler")].every(Boolean),
+        ref: [acc(92, "le chambre"), acc(109, "un armoire"), acc(92, "chambre")].some(Boolean) }; });
+    ok(vd.count === 800 && vd.per && vd.kinds, "800 words: 10 topics × 80 (48 nouns, 16 verbs, 16 adjectives)");
+    ok(vd.spot === "le nom=last name | l'armoire=f. | contagieux / contagieuse | mondial / mondiale", "entries match the handout (" + vd.spot + ")");
+    ok(vd.acc && !vd.ref, "English → French accepts la / une and either form, refuses the wrong article");
+    await p.click("#vct-2"); await p.click("#vck-n"); await p.click("#vcm-en2fr");
+    await p.evaluate(() => { const w = __vocab.W.find((x) => x.n === 109); __vc.w = w; __vc.cur = __vocab.qOf(w, "en2fr", Math.random); __vc.done = false; $("vcin").readOnly = false; });
+    await p.fill("#vcin", "armoire"); await p.press("#vcin", "Enter");
+    ok(/with its article/.test(await p.textContent("#vcfb")), "a noun without its article gets a reminder");
+    await p.click("#vcm-listen"); await p.waitForTimeout(400);
+    ok((await p.textContent("#vcprompt")) === "🎧 Listen" && (await lastSaid(p)) === (await p.evaluate(() => __vc.cur.say)), "Listening reads the word without showing it");
+    await p.click("#vcm-gender");
+    ok((await p.locator("#vcopts button").count()) === 2 && /le \/ la/.test(await p.textContent("#vccount")), "le or la? asks the gender of nouns");
+    await p.click("#vcm-ref");
+    ok((await p.locator("#vcref tr").count()) === 48, "cheat sheet lists the topic's words");
+    const vg = await p.evaluate(() => { const out = []; for (let s = 1; s <= 60; s++) vocabGame(s % 11, "mix", 10, s).forEach((q) => {
+      const need = /le or la/.test(q.ask) ? 2 : 4; if (q.opts.length !== need || new Set(q.opts.map(topicNorm)).size !== need || q.opts.indexOf(q.ans) < 0) out.push(q.prompt); }); return out; });
+    ok(vg.length === 0, "600 vocabulary game questions have the right number of different choices" + (vg.length ? ": " + vg.slice(0, 3).join("; ") : ""));
+    await p.click("#vcm-fr2en"); await p.click("#vct-0"); await p.click("#vck-all"); await p.click("#aPrac");
 
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {

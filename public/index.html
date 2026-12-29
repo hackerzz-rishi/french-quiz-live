@@ -107,6 +107,9 @@ select{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);bor
 details.tkey ol{margin:6px 0;padding-left:22px}
 details.tkey li{margin:3px 0}
 #tp{word-break:break-word}
+#vcprompt{word-break:break-word}
+.vtab td.vnum{width:3.2em;color:var(--muted);font-size:.8rem}
+.vtab td{padding:4px 6px}
 .vinfo{margin:10px 0 0;font-size:.85rem;color:var(--muted)}
 .vinfo b{display:inline-block;border-radius:999px;padding:1px 10px;margin-right:6px;font-size:.78rem}
 .vinfo b.irr{background:var(--badbg);color:var(--bad)}
@@ -149,7 +152,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 <h1>French verbs</h1>
 <p class="sub">Pick a tense, then practise. Accents are optional by default.</p>
 
-<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aVerb">Verb by verb</button><button id="aNum">Numbers</button><button id="aTop">Exam topics</button><button id="aPlay">Play with friends</button></div>
+<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aVerb">Verb by verb</button><button id="aNum">Numbers</button><button id="aTop">Exam topics</button><button id="aVoc">Vocabulary</button><button id="aPlay">Play with friends</button></div>
 <div id="practice">
 <div class="tabs tense" id="tenses">
   <button id="nPres" class="on" onclick="setTense('pres')">Present<small>présent</small></button>
@@ -284,6 +287,31 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 </section>
 </div>
 
+<section id="vocab" hidden>
+  <div class="card">
+    <p class="q" style="margin-top:0">Vocabulary: 800 words (DELF A1 – B1)</p>
+    <p class="hint">The 10 topics from your vocabulary handout: 48 nouns, 16 verbs and 16 adjectives each.</p>
+    <div class="chips" id="vctopics"></div>
+    <div class="tabs" style="margin-top:12px"><button id="vck-all" type="button">All words</button><button id="vck-n" type="button">Nouns</button><button id="vck-v" type="button">Verbs</button><button id="vck-a" type="button">Adjectives</button></div>
+    <div class="tabs"><button id="vcm-fr2en" type="button">French → English</button><button id="vcm-en2fr" type="button">English → French</button><button id="vcm-gender" type="button">le or la?</button><button id="vcm-listen" type="button">🎧 Listening</button><button id="vcm-ref" type="button">Cheat sheet</button></div>
+    <p class="hint" id="vccount"></p>
+    <label class="opts" id="vcgen"><input type="checkbox" id="vcmc"> Pick from choices instead of typing</label>
+  </div>
+  <div class="card" id="vcquiz">
+    <div class="stats"><span>Score <b id="vcs">0</b>/<b id="vct">0</b></span><span>Streak <b id="vck">0</b></span><span>Best <b id="vcb">0</b></span></div>
+    <p class="q" id="vcask"></p>
+    <p class="verb sm" id="vcprompt"></p>
+    <div class="play" id="vcplay" hidden><button class="big" id="vchear" type="button">▶ Hear it again</button></div>
+    <input type="text" id="vcin" autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" aria-label="Your answer">
+    <div class="mc" id="vcopts"></div>
+    <div class="fb" id="vcfb" aria-live="polite"></div>
+    <p class="heard" id="vcshow"></p>
+    <p class="hint" id="vcwhy"></p>
+    <div class="row"><button class="primary" id="vccheck" type="button">Check</button><button id="vcnext" type="button">Skip</button></div>
+  </div>
+  <div class="card" id="vcref" hidden></div>
+</section>
+
 <section id="topics" hidden>
   <div class="card">
     <p class="q" style="margin-top:0">Exam topics</p>
@@ -371,7 +399,9 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
     <p class="hint" id="gDiag"></p>
     <div class="banner" id="gSpec" hidden>A game is in progress. You will join the next one.</div>
     <div id="gCfg" hidden>
-      <div class="fld"><label for="cKind">Questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option><option value="listen">🎧 Listening (hear it, pick the verb)</option><option value="mixall">Mixed with listening</option><option value="vbv">📖 Verb by verb (English → French, every tense)</option><option value="num">🔢 Numbers</option><option value="topic">📝 Exam topics (your worksheet)</option></select></div>
+      <div class="fld"><label for="cKind">Questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option><option value="listen">🎧 Listening (hear it, pick the verb)</option><option value="mixall">Mixed with listening</option><option value="vbv">📖 Verb by verb (English → French, every tense)</option><option value="num">🔢 Numbers</option><option value="topic">📝 Exam topics (your worksheet)</option><option value="vocab">📚 Vocabulary (800 words)</option></select></div>
+      <div class="fld" id="cVocF" hidden><label for="cVocT">Vocabulary topic</label><select id="cVocT"></select>
+        <label for="cVocS" style="margin-top:8px;display:block">Question style</label><select id="cVocS"><option value="mix">Mixed</option><option value="fr2en">French → pick the English</option><option value="en2fr">English → pick the French</option><option value="listen">🎧 Listen → pick the English</option><option value="gender">le or la?</option></select></div>
       <div class="fld" id="cTopF" hidden><label for="cTop">Topic</label><select id="cTop"></select>
         <p class="hint" style="margin:4px 0 0">The worksheet's own questions come first, then new ones with the same rules.</p></div>
       <div class="fld" id="cNumF" hidden><label for="cNumR">Numbers</label><select id="cNumR"><option value="0-20">0 – 20</option><option value="21-69">21 – 69</option><option value="70-99">70 – 99 (the tricky ones)</option><option value="0-100" selected>0 – 100</option><option value="100-999">100 – 999</option><option value="years">Years</option></select>
@@ -1351,6 +1381,8 @@ $("thint").textContent=HINTS[TN];renderTrick();
 renderMap();renderGroups();renderChips();renderRef();view();newQuick();newTable();newF();newE();upd();lNew(true);lUpd();sNew(true);sUpd();
 </script>
 <script src="topics.js"></script>
+<script src="vocab-data.js"></script>
+<script src="vocab.js"></script>
 <script>
 (function(){
 // Room client over WebSocket. Same interface the quiz game uses: presence(), peers(), onPeers(), connected(), leave().
@@ -1497,7 +1529,9 @@ function buildNum(cfg){var R=rng(cfg.seed),r=NRANGE[cfg.nr]||NRANGE["0-100"],lo=
 // exam topics: the questions come from topics.js; every player builds the same ones from the seed
 function buildTopic(cfg){return window.topicGame(cfg.tp||"all",cfg.n,cfg.seed).map(function(q){
   return{t:"topic",verb:q.prompt,ask:q.ask,hint:q.hint||"",opts:q.opts,ans:q.opts.indexOf(q.ans),say:q.say,explain:q.explain||"",tname:q.tname,topic:q.topic}})}
-function buildQs(cfg){if(cfg.kind==="topic")return buildTopic(cfg);if(cfg.kind==="num")return buildNum(cfg);if(cfg.kind==="vbv")return buildVbv(cfg);var R=rng(cfg.seed),tns=tensesOf(cfg),pools={},queues={};
+function buildVocab(cfg){return window.vocabGame(cfg.vt||0,cfg.vs||"mix",cfg.n,cfg.seed).map(function(q){
+  return{t:"topic",verb:q.prompt,ask:q.ask,hint:"",opts:q.opts,ans:q.opts.indexOf(q.ans),say:q.say,explain:q.explain||"",tname:q.tname,listen:!!q.listen}})}
+function buildQs(cfg){if(cfg.kind==="vocab")return buildVocab(cfg);if(cfg.kind==="topic")return buildTopic(cfg);if(cfg.kind==="num")return buildNum(cfg);if(cfg.kind==="vbv")return buildVbv(cfg);var R=rng(cfg.seed),tns=tensesOf(cfg),pools={},queues={};
   tns.forEach(function(tn){var all=D[tn],pool=all.filter(function(d){return cfg.set==="all"||(cfg.set==="reg")===gReg(tn,d)});pools[tn]=pool.length?pool:all.slice();queues[tn]=[]});
   var turns=[];while(turns.length<cfg.n)turns=turns.concat(shuf(tns.slice(),R));turns=turns.slice(0,cfg.n);
   return turns.map(function(tn){var all=D[tn];if(!queues[tn].length)queues[tn]=shuf(pools[tn].slice(),R);var d=queues[tn].pop();
@@ -1582,7 +1616,7 @@ function renderLobby(ps){if(ps.length>1)GS.seenOthers=true;if(GS.lastN&&ps.lengt
   $("gCfg").hidden=!isHost;
   $("gWait").hidden=isHost;$("gWait").textContent=h?"You're in! Waiting for "+nm(h)+" (host) to start the quiz.":"Waiting for the host…";
   $("gSpec").hidden=!(h&&h.presence.st==="play"&&GS.ignoreG&&h.presence.g===GS.ignoreG)}
-function startGame(){SND.unlock();var tns=pickedTenses();var cfg={tp:$("cTop").value,nr:$("cNumR").value,ns:$("cNumS").value,vb:$("cVerb").value,tn:tns[0],tns:tns,set:$("cSet").value,kind:$("cKind").value,n:parseInt($("cN").value,10),qt:parseInt($("cQt").value,10),seed:Math.floor(Math.random()*2147483647)};
+function startGame(){SND.unlock();var tns=pickedTenses();var cfg={vt:+$("cVocT").value||0,vs:$("cVocS").value,tp:$("cTop").value,nr:$("cNumR").value,ns:$("cNumS").value,vb:$("cVerb").value,tn:tns[0],tns:tns,set:$("cSet").value,kind:$("cKind").value,n:parseInt($("cN").value,10),qt:parseInt($("cQt").value,10),seed:Math.floor(Math.random()*2147483647)};
   var g="g"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36);beginGame(g,cfg,true)}
 function beginGame(g,cfg,asHost){GS.G=g;GS.cfg=cfg;GS.n=cfg.n;GS.qt=Math.min(60,Math.max(5,+cfg.qt||20))*1000;GS.endSnd=null;GS.lastTick=0;GS.qs=buildQs(cfg);GS.i=-1;GS.score=0;GS.correct=0;GS.ms=0;GS.answered=false;GS.adv=false;GS.pending=null;
   var patch={st:"play",g:g,a:0,s:0,c:0,ms:0};if(asHost)patch.cfg=cfg;pres(patch);
@@ -1596,8 +1630,8 @@ function showQ(i){GS.lastTick=0;$("gTime").textContent=Math.round(GS.qt/1000)+"s
   $("gProg").textContent="Question "+(i+1)+" of "+GS.n;$("gScore").textContent=GS.score;$("gBarI").style.width="100%";$("gFb").textContent="";$("gFb").className="fb";
   // Verb by verb asks you to work out the tense from the English, so its tense is only shown after answering
   var tg=$("gTense");tg.hidden=q.t==="mean"||q.t==="vbv";tg.textContent=q.tname||TNAME[q.tn]||"";
-  $("gVerb").textContent=q.t==="listen"?"🎧 Listen":q.verb;$("gEng").textContent=(q.t==="form"||q.t==="vbv")?q.eng:"";$("gPlay").hidden=!(q.t==="listen"||(q.t==="num"&&q.style==="lis"));
-  if(q.t==="topic"){tg.hidden=false;$("gAsk").textContent=q.ask;$("gEng").textContent=q.hint}
+  $("gVerb").textContent=q.t==="listen"?"🎧 Listen":q.verb;$("gEng").textContent=(q.t==="form"||q.t==="vbv")?q.eng:"";$("gPlay").hidden=!(q.t==="listen"||(q.t==="num"&&q.style==="lis")||(q.t==="topic"&&q.listen));
+  if(q.t==="topic"){tg.hidden=false;$("gAsk").textContent=q.ask;$("gEng").textContent=q.hint;if(q.listen)window.SAY.say(q.say)}
   else if(q.t==="num"){tg.hidden=false;$("gAsk").textContent=q.style==="n2f"?"Which is the right French spelling?":q.style==="f2n"?"Which number is this?":"Which number did you hear?";if(q.style==="lis")window.SAY.say(q.say)}
   else if(q.t==="listen"){$("gAsk").textContent="Which verb did you hear?";window.SAY.say(q.say)}
   else{$("gAsk").innerHTML="";if(q.t==="vbv"){$("gAsk").appendChild(document.createTextNode("How do you say "));var bv=document.createElement("b");bv.textContent="“"+q.prompt+"”";$("gAsk").appendChild(bv);$("gAsk").appendChild(document.createTextNode("?"))}else if(q.t==="form"){$("gAsk").appendChild(document.createTextNode("Which form goes with "));var b=document.createElement("b");b.textContent=q.pron;$("gAsk").appendChild(b);$("gAsk").appendChild(document.createTextNode("?"))}else $("gAsk").textContent="What does it mean?"}
@@ -1646,12 +1680,13 @@ function onNet(){if(!ROOM)return;var ps=players(),h=hostOf(ps);updConn();
 
 /* ---------- wiring ---------- */
 function app(m){$("practice").hidden=(m!=="prac");$("play").hidden=(m!=="play");$("verbs").hidden=(m!=="verb");$("numbers").hidden=(m!=="num");$("aNum").className=(m==="num"?"on":"");
+  $("vocab").hidden=(m!=="voc");$("aVoc").className=(m==="voc"?"on":"");if(m==="voc"){window.openVocab();try{history.replaceState(null,"","#vocab")}catch(e){}}else if(location.hash==="#vocab"){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
   $("topics").hidden=(m!=="top");$("aTop").className=(m==="top"?"on":"");if(m==="top"){window.openTopics();try{history.replaceState(null,"","#exam")}catch(e){}}else if(location.hash==="#exam"){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
   if(m==="num"){window.openNumbers();try{history.replaceState(null,"","#numbers")}catch(e){}}else if(location.hash==="#numbers"){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}
   $("aPrac").className=(m==="prac"?"on":"");$("aPlay").className=(m==="play"?"on":"");$("aVerb").className=(m==="verb"?"on":"");
   if(m==="verb")window.renderVerbView();else if(/^#verb-/.test(location.hash)){try{history.replaceState(null,"",location.pathname+location.search)}catch(e){}}}
-$("aPrac").onclick=function(){app("prac")};$("aPlay").onclick=function(){app("play")};$("aVerb").onclick=function(){app("verb")};$("aNum").onclick=function(){app("num")};$("aTop").onclick=function(){app("top")};
-if(/^#verb-/.test(location.hash))app("verb");else if(location.hash==="#numbers")app("num");else if(location.hash==="#exam")app("top");
+$("aPrac").onclick=function(){app("prac")};$("aPlay").onclick=function(){app("play")};$("aVerb").onclick=function(){app("verb")};$("aNum").onclick=function(){app("num")};$("aTop").onclick=function(){app("top")};$("aVoc").onclick=function(){app("voc")};
+if(/^#verb-/.test(location.hash))app("verb");else if(location.hash==="#numbers")app("num");else if(location.hash==="#exam")app("top");else if(location.hash==="#vocab")app("voc");
 $("gSay").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say)};$("gSlow").onclick=function(){var q=GS.qs[GS.i];if(q&&q.say)window.SAY.say(q.say,true)};
 var TNAME={pres:"Présent",past:"Passé composé",fut:"Futur simple",fpro:"Futur proche",prec:"Passé récent",impv:"Impératif",imp:"Imparfait",cond:"Conditionnel",ger:"Gérondif"};
 var PICK={pres:true};try{var sv0=JSON.parse(localStorage.getItem("fq-tenses")||"null");if(sv0&&sv0.length){PICK={};sv0.forEach(function(t){if(TNAME[t])PICK[t]=true})}}catch(e){}
@@ -1668,7 +1703,10 @@ function fillVerbPick(){var sel=$("cVerb");if(sel.options.length)return;
   opt(sel,"irr","All irregular verbs (learn these first)");opt(sel,"special","Être, avoir, aller, faire");opt(sel,"reg","Regular verbs");
   var g1=document.createElement("optgroup");g1.label="One irregular verb";vIrr().forEach(function(n){opt(g1,n,n)});sel.appendChild(g1);
   var g2=document.createElement("optgroup");g2.label="One regular verb";vReg().forEach(function(n){opt(g2,n,n)});sel.appendChild(g2)}
-function kindUI(){var k=$("cKind").value,v=k==="vbv",nm=k==="num",tp=k==="topic";$("cVerbF").hidden=!v;$("cNumF").hidden=!nm;$("cTopF").hidden=!tp;$("cTnF").hidden=v||nm||tp;$("cSetF").hidden=v||nm||tp}
+function kindUI(){var k=$("cKind").value,v=k==="vbv",nm=k==="num",tp=k==="topic",vc=k==="vocab",other=v||nm||tp||vc;$("cVerbF").hidden=!v;$("cNumF").hidden=!nm;$("cTopF").hidden=!tp;$("cVocF").hidden=!vc;$("cTnF").hidden=other;$("cSetF").hidden=other}
+function fillVocPick(){var sel=$("cVocT");if(sel.options.length||!window.VOCAB_TOPICS)return;var o=document.createElement("option");o.value="0";o.textContent="All 10 topics (800 words)";sel.appendChild(o);
+  window.VOCAB_TOPICS.forEach(function(t,i){var x=document.createElement("option");x.value=String(i+1);x.textContent=(i+1)+". "+t[1];sel.appendChild(x)})}
+fillVocPick();
 function fillTopicPick(){var sel=$("cTop");if(sel.options.length||!window.TOPICS)return;var o=document.createElement("option");o.value="all";o.textContent="Whole worksheet (every topic mixed)";sel.appendChild(o);
   window.TOPIC_ORDER.forEach(function(k){var x=document.createElement("option");x.value=k;x.textContent=window.TOPICS[k].name;sel.appendChild(x)})}
 fillTopicPick();
