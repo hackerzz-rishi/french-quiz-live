@@ -113,3 +113,12 @@ B1)": 10 topics × 80 words (48 nouns, 16 verbs, 16 adjectives). Filter by topic
 English, English → French (nouns need their article; la / une and either form of a pair count), le or la?, and
 🎧 Listening, or open the tap-to-hear cheat sheet. In **Play with friends**, choose **📚 Vocabulary**, a topic and a
 question style. The words are in `public/vocab-data.js`, generated from the handout's text. Link: `/#vocab`.
+
+## Adjectives
+The **Adjectives** tab follows the class handout "Adjective (Describes the noun)": where adjectives go (BRAGS before
+the noun, most after), masculine → feminine rules, irregular adjectives (beau / bel / belle …), 10 BRAGS examples per
+letter, adjectives by topic, the 12 that change meaning with their position, and 100 opposites. Practise
+**Masculine → feminine**, **Fill the gap**, **Before or after?**, **Meaning**, **Opposites** and **Position changes
+meaning** (or Mixed), or open the tap-to-hear cheat sheet. In **Play with friends**, choose **🎨 Adjectives**. The
+content is in `public/adjectives-data.js` (a few of the handout's example sentences are corrected; the cheat sheet
+lists them). Link: `/#adjectives`.
