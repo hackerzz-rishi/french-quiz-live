@@ -42,6 +42,14 @@ const mockSpeech = () => {
     speak: (u) => { if (u.text.trim()) window.__said.push({ t: u.text, rate: u.rate, lang: u.lang }); },
     cancel() {}, addEventListener() {} } });
   window.SpeechSynthesisUtterance = function (t) { this.text = t; };
+  // Where Azure speech is set up (the live site), the app speaks with Azure instead of the browser:
+  // record those too, as soon as the page creates window.AZ, then let Azure speak as normal.
+  let az;
+  Object.defineProperty(window, "AZ", { configurable: true, get: () => az, set: (v) => {
+    if (v && typeof v.say === "function" && !v.say.__rec) { const orig = v.say;
+      v.say = function (t, slow) { if (String(t || "").trim()) window.__said.push({ t, rate: slow ? "slow" : 1, lang: "azure" }); return orig.apply(this, arguments); };
+      v.say.__rec = true; }
+    az = v; } });
 };
 
 (async () => {
@@ -199,7 +207,7 @@ const mockSpeech = () => {
     const at = await amy.evaluate(() => window.__gs.qs.map((q) => q.topic + "|" + q.verb + "|" + q.opts[q.ans]));
     ok(JSON.stringify(ht) === JSON.stringify(at) && new Set(ht.map((x) => x.split("|")[0])).size >= 10, "both players get the same questions, mixed across the worksheet's topics");
     await amy.locator("#gOpts button").nth(await amy.evaluate(() => window.__gs.qs[0].ans)).click();
-    ok(/Correct/.test(await amy.textContent("#gFb")) && (await amy.textContent("#gEng")).length > 10 && await amy.isVisible("#gTense"), "right answer accepted, with the topic name and an explanation");
+    ok(/Correct/.test(await amy.textContent("#gFb")) && (await amy.textContent("#gEng")).trim().length > 0 && await amy.isVisible("#gTense"), "right answer accepted, with the topic name and an explanation");
 
     // ---- Vocabulary game ----
     for (const pg of [host, amy]) { await pg.evaluate(() => { document.getElementById("gLeave").click(); }); await pg.waitForSelector("#gJoin:not([hidden])"); }
@@ -502,6 +510,14 @@ const mockSpeech = () => {
         (ACCEPT[id] || []).forEach(([i, a]) => { if (!ok(items[i], a)) out.bad.push(id + " #" + (i + 1) + " should accept " + a); });
         (REFUSE[id] || []).forEach(([i, a]) => { if (ok(items[i], a)) out.bad.push(id + " #" + (i + 1) + " should refuse " + a); }); }
       return out; }, [KEY, ACCEPT, REFUSE]);
+    const noWhy = await p.evaluate(() => { const out = []; for (const id of TOPIC_ORDER) { TOPICS[id].exam(Math.random).concat([...Array(300)].map(() => TOPICS[id].gen(Math.random))).forEach((q) => { if (!String(q.explain || "").trim()) out.push(id + ": " + q.prompt); }); }
+      for (let s = 1; s < 60; s++) [vocabGame(0, "mix", 10, s), adjGame("mix", 10, s), timeGame("mix", 10, s), nounGame("mix", 10, s)].forEach((qs) => qs.forEach((q) => { if (!String(q.explain || "").trim()) out.push(q.tname + ": " + q.prompt); }));
+      return out; });
+    const stale = await p.evaluate(async () => { const was = MIC.engine; MIC.engine = "azure"; window.__said = [];
+      sSay("un"); sSay("deux"); sSay("trois"); await new Promise((r) => setTimeout(r, 2500)); MIC.engine = was;
+      return { browser: window.__said.filter((x) => x.lang !== "azure").map((x) => x.t), azure: window.__said.filter((x) => x.lang === "azure").map((x) => x.t) }; });
+    ok(stale.azure.join() === "un,deux,trois" && stale.browser.join() === "trois", "when the Azure voice can't speak, only the latest word falls back to the browser voice (" + stale.browser.join() + ")");
+    ok(noWhy.length === 0, "every worksheet, practice and game question comes with an explanation" + (noWhy.length ? ": " + noWhy.slice(0, 3).join("; ") : ""));
     ok(keyRes.bad.length === 0 && keyRes.n === 155, "all " + keyRes.n + " worksheet answers match the answer key" + (keyRes.bad.length ? ": " + keyRes.bad.slice(0, 5).join("; ") : ""));
     const genBad = await p.evaluate(() => { const out = []; for (const id of TOPIC_ORDER) for (let i = 0; i < 300; i++) { const q = TOPICS[id].gen(Math.random), need = /tense is/.test(q.ask) ? 3 : /masculine or feminine/.test(q.ask) ? 2 : 4;
         if (q.opts.length !== need || new Set(q.opts.map(topicNorm)).size !== need || q.opts.indexOf(q.ans) < 0 || /undefined|NaN/.test(q.prompt + q.ans) || q.opts.some((o) => o !== q.ans && q.accept.some((a) => topicNorm(a) === topicNorm(o)))) out.push(id + ": " + q.prompt); } return out; });

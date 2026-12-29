@@ -290,7 +290,7 @@ function qVoc(w,R){var same=VFLAT.filter(function(x){return x.cat===w.cat&&x.fr!
   return Q({prompt:w.en,ask:"Write it in French, with le / la / l' (or un / une):",ans:w.fr,accept:acc,wrong:[wrongArticle(w.fr,w.g)].concat(shuf(same,R)),type:"type",say:w.fr,
     explain:noun(w.fr)+" is "+(w.g==="f"?"feminine (la / une)":"masculine (le / un)")+(vowel(w.fr)&&!/^(un|une) /.test(w.fr)?"; before a vowel, le / la becomes l'.":".")},R)}
 function qGender(w,R){var n=noun(w.fr),ans=w.g==="f"?"feminine (la / une)":"masculine (le / un)";
-  return Q({prompt:n+" ("+w.en.replace(/^(the|a|an) /,"")+")",ask:"Is this word masculine or feminine?",ans:ans,wrong:["masculine (le / un)","feminine (la / une)"],type:"mc",say:w.fr,explain:w.fr+"."},R)}
+  return Q({prompt:n+" ("+w.en.replace(/^(the|a|an) /,"")+")",ask:"Is this word masculine or feminine?",ans:ans,wrong:["masculine (le / un)","feminine (la / une)"],type:"mc",say:w.fr,explain:w.fr+" ("+(w.g==="f"?"feminine":"masculine")+"). Learn every noun with its article."},R)}
 
 /* ---------- cheat sheet helpers ---------- */
 function ex(fr,html){return sp(fr,html==null?e(fr):html)}
@@ -326,8 +326,8 @@ var TOPICS={
      mem("Days start with a <b>small letter</b>. The planets trick: lun-di = Moon day, mar-di = Mars day, mercre-di = Mercury day, jeu-di = Jupiter day, vendre-di = Venus day. Only <b>dimanche</b> breaks the -di pattern (it starts with di-).")+
      "<p>le lundi = every Monday · lundi = on (this) Monday</p>"}},
  months:{name:"Months & seasons",sec:"A",exam:function(R){return T.SEASONS.map(function(s,i){return T.qSeason(i,R)}).concat([
-     T.multi("Janvier, ______, mars, ______, mai.","Fill in the missing months:",["février","avril"],[["avril","février"],["février","juin"],["mars","avril"]],"janvier, février, mars, avril, mai","",R),
-     T.multi("Juin, ______, août, ______, octobre.","Fill in the missing months:",["juillet","septembre"],[["septembre","juillet"],["juillet","novembre"],["mai","septembre"]],"juin, juillet, août, septembre, octobre","",R),
+     T.multi("Janvier, ______, mars, ______, mai.","Fill in the missing months:",["février","avril"],[["avril","février"],["février","juin"],["mars","avril"]],"janvier, février, mars, avril, mai","The year goes janvier, février, mars, avril, mai, juin … (small letters).",R),
+     T.multi("Juin, ______, août, ______, octobre.","Fill in the missing months:",["juillet","septembre"],[["septembre","juillet"],["juillet","novembre"],["mai","septembre"]],"juin, juillet, août, septembre, octobre","… juin, juillet, août, septembre, octobre … (juin before juillet: the short one first).",R),
      T.qMonth("after",10,R)])},
    gen:function(R){return R()<0.2?T.qSeason(Math.floor(R()*4),R):T.qMonth(pick(["en","after","missing","season"],R),Math.floor(R()*12),R)},
    cheat:function(){return tbl(["English","French","Season"],T.MONTHS.map(function(m,i){return[T.MONTHS_EN[i],ex(m,"<b>"+m+"</b>"),[3,3,0,0,0,1,1,1,2,2,2,3].map(function(s){return T.SEASONS[s][1]})[i]]}))+
