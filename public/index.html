@@ -153,7 +153,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 <h1>French verbs</h1>
 <p class="sub">Pick a tense, then practise. Accents are optional by default.</p>
 
-<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aVerb">Verb by verb</button><button id="aNum">Numbers</button><button id="aTime">Time &amp; dates</button><button id="aVoc">Vocabulary</button><button id="aNoun">Nouns</button><button id="aAdj">Adjectives</button><button id="aPlay">Play with friends</button></div>
+<div class="tabs" id="apps"><button id="aPrac" class="on">Practice</button><button id="aVerb">Verb by verb</button><button id="aNum">Numbers</button><button id="aTime">Time &amp; dates</button><button id="aVoc">Vocabulary</button><button id="aNoun">Nouns &amp; articles</button><button id="aAdj">Adjectives</button><button id="aPlay">Play with friends</button></div>
 <div id="practice">
 <div class="tabs tense" id="tenses">
   <button id="nPres" class="on" onclick="setTense('pres')">Present<small>présent</small></button>
@@ -316,7 +316,7 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
 
 <section id="nouns" hidden>
   <div class="card">
-    <p class="q" style="margin-top:0">Nouns</p>
+    <p class="q" style="margin-top:0">Nouns &amp; articles</p>
     <p class="hint">From your nouns handout: masculine or feminine, le / la / l' / les, un / une / des, possessives and ce / cet / cette / ces. Every answer shows the elimination steps.</p>
     <div class="tabs"><button id="nnm-mix" type="button">Mixed</button><button id="nnm-gender" type="button">Masculine or feminine?</button><button id="nnm-def" type="button">le / la / l' / les</button></div>
     <div class="tabs"><button id="nnm-indef" type="button">un / une / des</button><button id="nnm-poss" type="button">mon / ma / mes …</button><button id="nnm-dem" type="button">ce / cet / cette / ces</button></div>
@@ -447,9 +447,12 @@ textarea{font:inherit;width:100%;padding:9px 10px;border:1px solid var(--line);b
     <p class="hint" id="gDiag"></p>
     <div class="banner" id="gSpec" hidden>A game is in progress. You will join the next one.</div>
     <div id="gCfg" hidden>
-      <div class="fld"><label for="cKind">Questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option><option value="listen">🎧 Listening (hear it, pick the verb)</option><option value="mixall">Mixed with listening</option><option value="vbv">📖 Verb by verb (English → French, every tense)</option><option value="num">🔢 Numbers</option><option value="topic">📝 Exam topics (your worksheet)</option><option value="vocab">📚 Vocabulary (800 words)</option><option value="noun">📦 Nouns (articles, possessives …)</option><option value="adj">🎨 Adjectives</option><option value="time">🕒 Time &amp; dates</option></select></div>
+      <div class="fld" id="cKindF"><span class="lbl" id="cKindL">Topics (pick one or more)</span><div class="chips" id="cKinds" role="group" aria-labelledby="cKindL"></div>
+        <div class="chips"><button type="button" id="cKAll">All topics</button><button type="button" id="cKOne">Verb tenses only</button></div>
+        <p class="hint" style="margin:4px 0 0" id="cKHint"></p></div>
+      <div class="fld" id="cVkF"><label for="cKind">Verb tense questions</label><select id="cKind"><option value="mix">Mixed</option><option value="form">Conjugation</option><option value="mean">Meaning</option><option value="listen">🎧 Listening (hear it, pick the verb)</option><option value="mixall">Mixed with listening</option></select></div>
       <div class="fld" id="cTimeF" hidden><label for="cTimeT">Time &amp; dates topic</label><select id="cTimeT"><option value="mix">Mixed</option><option value="time">Telling the time</option><option value="days">Days of the week</option><option value="months">Months</option><option value="dates">Dates</option><option value="seasons">Seasons</option></select></div>
-      <div class="fld" id="cNounF" hidden><label for="cNounS">Noun questions</label><select id="cNounS"><option value="mix">Mixed</option><option value="gender">Masculine or feminine?</option><option value="def">le / la / l' / les</option><option value="indef">un / une / des</option><option value="poss">Possessives (mon, ma, mes …)</option><option value="dem">ce / cet / cette / ces</option></select></div>
+      <div class="fld" id="cNounF" hidden><label for="cNounS">Nouns &amp; articles questions</label><select id="cNounS"><option value="mix">Mixed</option><option value="gender">Masculine or feminine?</option><option value="def">le / la / l' / les</option><option value="indef">un / une / des</option><option value="poss">Possessives (mon, ma, mes …)</option><option value="dem">ce / cet / cette / ces</option></select></div>
       <div class="fld" id="cAdjF" hidden><label for="cAdjS">Adjective questions</label><select id="cAdjS"><option value="mix">Mixed</option><option value="fem">Masculine → feminine</option><option value="gap">Fill the gap</option><option value="pos">Before or after?</option><option value="mean">Meaning</option><option value="opp">Opposites</option><option value="both">Position changes the meaning</option></select></div>
       <div class="fld" id="cVocF" hidden><label for="cVocT">Vocabulary topic</label><select id="cVocT"></select>
         <label for="cVocS" style="margin-top:8px;display:block">Question style</label><select id="cVocS"><option value="mix">Mixed</option><option value="fr2en">French → pick the English</option><option value="en2fr">English → pick the French</option><option value="listen">🎧 Listen → pick the English</option><option value="gender">le or la?</option></select></div>
@@ -1590,9 +1593,15 @@ function buildAdj(cfg){return window.adjGame(cfg.as||"mix",cfg.n,cfg.seed).map(f
   return{t:"topic",verb:q.prompt,ask:q.ask,hint:"",opts:q.opts,ans:q.opts.indexOf(q.ans),say:q.say,explain:q.explain||"",tname:q.tname}})}
 function buildTime(cfg){return window.timeGame(cfg.ti||"mix",cfg.n,cfg.seed).map(function(q){
   return{t:"topic",verb:q.prompt,ask:q.ask,hint:q.hint||"",opts:q.opts,ans:q.opts.indexOf(q.ans),say:q.say,explain:q.explain||"",tname:q.tname,listen:!!q.listen}})}
-function buildNoun(cfg){return window.nounGame(cfg.ns||"mix",cfg.n,cfg.seed).map(function(q){
+function buildNoun(cfg){return window.nounGame(cfg.nn||"mix",cfg.n,cfg.seed).map(function(q){
   return{t:"topic",verb:q.prompt,ask:q.ask,hint:q.hint||"",opts:q.opts,ans:q.opts.indexOf(q.ans),say:q.say,explain:q.explain||"",tname:q.tname}})}
-function buildQs(cfg){if(cfg.kind==="noun")return buildNoun(cfg);if(cfg.kind==="time")return buildTime(cfg);if(cfg.kind==="adj")return buildAdj(cfg);if(cfg.kind==="vocab")return buildVocab(cfg);if(cfg.kind==="topic")return buildTopic(cfg);if(cfg.kind==="num")return buildNum(cfg);if(cfg.kind==="vbv")return buildVbv(cfg);var R=rng(cfg.seed),tns=tensesOf(cfg),pools={},queues={};
+// several topics in one game: share the questions out evenly, build each topic's questions from its own seed, then mix them
+function buildMulti(cfg){var R=rng(cfg.seed),ks=cfg.kinds.slice(),turns=[],lists={};
+  while(turns.length<cfg.n)turns=turns.concat(shuf(ks.slice(),R));turns=turns.slice(0,cfg.n);
+  ks.forEach(function(k,i){var n=turns.filter(function(t){return t===k}).length;if(!n)return;
+    var sub={};for(var x in cfg)sub[x]=cfg[x];sub.kinds=null;sub.kind=k==="verbs"?(cfg.vk||"mix"):k;sub.n=n;sub.seed=(cfg.seed+(i+1)*7919)%2147483647;lists[k]=buildQs(sub)});
+  return turns.map(function(k){var q=lists[k].shift();q.kind=k;return q})}
+function buildQs(cfg){if(cfg.kinds&&cfg.kinds.length>1)return buildMulti(cfg);if(cfg.kind==="noun")return buildNoun(cfg);if(cfg.kind==="time")return buildTime(cfg);if(cfg.kind==="adj")return buildAdj(cfg);if(cfg.kind==="vocab")return buildVocab(cfg);if(cfg.kind==="topic")return buildTopic(cfg);if(cfg.kind==="num")return buildNum(cfg);if(cfg.kind==="vbv")return buildVbv(cfg);var R=rng(cfg.seed),tns=tensesOf(cfg),pools={},queues={};
   tns.forEach(function(tn){var all=D[tn],pool=all.filter(function(d){return cfg.set==="all"||(cfg.set==="reg")===gReg(tn,d)});pools[tn]=pool.length?pool:all.slice();queues[tn]=[]});
   var turns=[];while(turns.length<cfg.n)turns=turns.concat(shuf(tns.slice(),R));turns=turns.slice(0,cfg.n);
   return turns.map(function(tn){var all=D[tn];if(!queues[tn].length)queues[tn]=shuf(pools[tn].slice(),R);var d=queues[tn].pop();
@@ -1677,7 +1686,8 @@ function renderLobby(ps){if(ps.length>1)GS.seenOthers=true;if(GS.lastN&&ps.lengt
   $("gCfg").hidden=!isHost;
   $("gWait").hidden=isHost;$("gWait").textContent=h?"You're in! Waiting for "+nm(h)+" (host) to start the quiz.":"Waiting for the host…";
   $("gSpec").hidden=!(h&&h.presence.st==="play"&&GS.ignoreG&&h.presence.g===GS.ignoreG)}
-function startGame(){SND.unlock();var tns=pickedTenses();var cfg={ns:$("cNounS").value,ti:$("cTimeT").value,as:$("cAdjS").value,vt:+$("cVocT").value||0,vs:$("cVocS").value,tp:$("cTop").value,nr:$("cNumR").value,ns:$("cNumS").value,vb:$("cVerb").value,tn:tns[0],tns:tns,set:$("cSet").value,kind:$("cKind").value,n:parseInt($("cN").value,10),qt:parseInt($("cQt").value,10),seed:Math.floor(Math.random()*2147483647)};
+function startGame(){SND.unlock();var tns=pickedTenses();var cfg={kinds:pickedKinds(),vk:$("cKind").value,nn:$("cNounS").value,ti:$("cTimeT").value,as:$("cAdjS").value,vt:+$("cVocT").value||0,vs:$("cVocS").value,tp:$("cTop").value,nr:$("cNumR").value,ns:$("cNumS").value,vb:$("cVerb").value,tn:tns[0],tns:tns,set:$("cSet").value,kind:"",n:parseInt($("cN").value,10),qt:parseInt($("cQt").value,10),seed:Math.floor(Math.random()*2147483647)};
+  cfg.kind=cfg.kinds.length>1?"multi":cfg.kinds[0]==="verbs"?cfg.vk:cfg.kinds[0];
   var g="g"+Date.now().toString(36)+Math.floor(Math.random()*46656).toString(36);beginGame(g,cfg,true)}
 function beginGame(g,cfg,asHost){GS.G=g;GS.cfg=cfg;GS.n=cfg.n;GS.qt=Math.min(60,Math.max(5,+cfg.qt||20))*1000;GS.endSnd=null;GS.lastTick=0;GS.qs=buildQs(cfg);GS.i=-1;GS.score=0;GS.correct=0;GS.ms=0;GS.answered=false;GS.adv=false;GS.pending=null;
   var patch={st:"play",g:g,a:0,s:0,c:0,ms:0};if(asHost)patch.cfg=cfg;pres(patch);
@@ -1766,14 +1776,27 @@ function fillVerbPick(){var sel=$("cVerb");if(sel.options.length)return;
   opt(sel,"irr","All irregular verbs (learn these first)");opt(sel,"special","Être, avoir, aller, faire");opt(sel,"reg","Regular verbs");
   var g1=document.createElement("optgroup");g1.label="One irregular verb";vIrr().forEach(function(n){opt(g1,n,n)});sel.appendChild(g1);
   var g2=document.createElement("optgroup");g2.label="One regular verb";vReg().forEach(function(n){opt(g2,n,n)});sel.appendChild(g2)}
-function kindUI(){var k=$("cKind").value,v=k==="vbv",nm=k==="num",tp=k==="topic",vc=k==="vocab",ad=k==="adj",ti=k==="time",no=k==="noun",other=v||nm||tp||vc||ad||ti||no;$("cNounF").hidden=!no;$("cAdjF").hidden=!ad;$("cTimeF").hidden=!ti;$("cVerbF").hidden=!v;$("cNumF").hidden=!nm;$("cTopF").hidden=!tp;$("cVocF").hidden=!vc;$("cTnF").hidden=other;$("cSetF").hidden=other}
+var KINDS=[["verbs","🔤 Verb tenses"],["vbv","📖 Verb by verb"],["num","🔢 Numbers"],["time","🕒 Time & dates"],["vocab","📚 Vocabulary"],["noun","📦 Nouns & articles"],["adj","🎨 Adjectives"],["topic","📝 Exam topics (worksheet)"]];
+var KP={verbs:true};try{var kv=JSON.parse(localStorage.getItem("fq-kinds")||"null");if(kv&&kv.length){KP={};kv.forEach(function(k){if(KINDS.some(function(x){return x[0]===k}))KP[k]=true});if(!Object.keys(KP).length)KP={verbs:true}}}catch(e){}
+function pickedKinds(){var k=KINDS.map(function(x){return x[0]}).filter(function(k){return KP[k]});return k.length?k:["verbs"]}
+function renderKinds(){var box=$("cKinds");box.innerHTML="";KINDS.forEach(function(x){var b=document.createElement("button");b.type="button";b.textContent=x[1];b.id="cK-"+x[0];
+    b.className=KP[x[0]]?"on":"";b.setAttribute("aria-pressed",KP[x[0]]?"true":"false");
+    b.onclick=function(){if(KP[x[0]]&&pickedKinds().length===1)return;KP[x[0]]=!KP[x[0]];saveKinds();renderKinds();kindUI()};box.appendChild(b)})}
+function saveKinds(){try{localStorage.setItem("fq-kinds",JSON.stringify(pickedKinds()))}catch(e){}}
+function kindUI(){var ks=pickedKinds(),on=function(k){return ks.indexOf(k)>=0},vb=on("verbs");
+  $("cVkF").hidden=!vb;$("cTnF").hidden=!vb;$("cSetF").hidden=!vb;$("cVerbF").hidden=!on("vbv");$("cNumF").hidden=!on("num");$("cTopF").hidden=!on("topic");
+  $("cVocF").hidden=!on("vocab");$("cAdjF").hidden=!on("adj");$("cTimeF").hidden=!on("time");$("cNounF").hidden=!on("noun");
+  $("cKHint").textContent=ks.length>1?ks.length+" topics: the questions are shared out evenly and mixed.":""}
+$("cKAll").onclick=function(){KINDS.forEach(function(x){KP[x[0]]=true});saveKinds();renderKinds();kindUI()};
+$("cKOne").onclick=function(){KP={verbs:true};saveKinds();renderKinds();kindUI()};
+renderKinds();
 function fillVocPick(){var sel=$("cVocT");if(sel.options.length||!window.VOCAB_TOPICS)return;var o=document.createElement("option");o.value="0";o.textContent="All 10 topics (800 words)";sel.appendChild(o);
   window.VOCAB_TOPICS.forEach(function(t,i){var x=document.createElement("option");x.value=String(i+1);x.textContent=(i+1)+". "+t[1];sel.appendChild(x)})}
 fillVocPick();
 function fillTopicPick(){var sel=$("cTop");if(sel.options.length||!window.TOPICS)return;var o=document.createElement("option");o.value="all";o.textContent="Whole worksheet (every topic mixed)";sel.appendChild(o);
   window.TOPIC_ORDER.forEach(function(k){var x=document.createElement("option");x.value=k;x.textContent=window.TOPICS[k].name;sel.appendChild(x)})}
 fillTopicPick();
-fillVerbPick();$("cKind").addEventListener("change",kindUI);kindUI();
+fillVerbPick();kindUI();
 $("gCreateBtn").onclick=doCreate;[].forEach.call(document.querySelectorAll(".snd"),function(b){b.onclick=SND.toggle});SND.label();$("gCopyLink").onclick=copyLink;$("gJoinBtn").onclick=function(){doJoin()};$("gSoloBtn").onclick=doSolo;$("gStart").onclick=startGame;
 $("gLeave").onclick=leaveRoom;$("gLeave2").onclick=leaveRoom;$("gBack").onclick=backToLobby;
 $("gCode").addEventListener("keydown",function(e){if(e.key==="Enter"){e.preventDefault();doJoin()}});
