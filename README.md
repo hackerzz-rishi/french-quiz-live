@@ -129,3 +129,11 @@ The **Time & dates** tab covers telling the time (formal 24 h: *Il est treize he
 *le quatorze juillet*) and seasons (*au printemps*, *en été*). Each has typed and multiple-choice questions, listening,
 and a tap-to-hear cheat sheet; **Mixed** combines them. In **Play with friends**, choose **🕒 Time & dates**. The
 questions are in `public/timedates.js` (built on the makers in `public/topics.js`). Link: `/#time`.
+
+## Nouns
+The **Nouns** tab follows the class handout "Basic Grammar to handle Nouns in French": masculine or feminine (by
+ending: -age, -isme, -é masculine; -tion, -sion, -té, consonant + e feminine, with exceptions), definite articles
+(le, la, l', les), indefinite articles (un, une, des), possessive adjectives (mon / ma / mes … leur / leurs) and
+demonstratives (ce, cet, cette, ces). Every answer is explained with the handout's elimination steps (singular or
+plural? → vowel? → masculine or feminine?). Nouns come from the handout and the 800-word list. Also in **Play with
+friends** as **📦 Nouns**. The code is in `public/nouns.js`. Link: `/#nouns`.

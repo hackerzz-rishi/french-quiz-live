@@ -238,6 +238,19 @@ const mockSpeech = () => {
     const ht2 = await host.evaluate(() => window.__gs.qs.map((q) => q.say + "|" + q.opts[q.ans])), at2 = await amy.evaluate(() => window.__gs.qs.map((q) => q.say + "|" + q.opts[q.ans]));
     ok(JSON.stringify(ht2) === JSON.stringify(at2) && new Set(await amy.evaluate(() => window.__gs.qs.map((q) => q.tname))).size === 5, "both players get the same questions from all five topics");
 
+    // ---- Nouns game ----
+    for (const pg of [host, amy]) { await pg.evaluate(() => { document.getElementById("gLeave").click(); }); await pg.waitForSelector("#gJoin:not([hidden])"); }
+    await host.click("#gCreateBtn"); await host.waitForSelector("#gLobby:not([hidden])");
+    const code9 = (await host.textContent("#gRoomCode")).trim();
+    await amy.fill("#gCode", code9); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
+    await host.waitForFunction(() => !document.getElementById("gStart").disabled);
+    await host.selectOption("#cKind", "noun");
+    ok(await host.isVisible("#cNounF") && await host.isHidden("#cTnF"), "Nouns game: pick the question type or mixed");
+    await host.selectOption("#cNounS", "mix"); await host.selectOption("#cN", "20"); await host.click("#gStart");
+    for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
+    const hNoun = await host.evaluate(() => window.__gs.qs.map((q) => q.say + "|" + q.opts[q.ans])), aNoun = await amy.evaluate(() => window.__gs.qs.map((q) => q.say + "|" + q.opts[q.ans]));
+    ok(JSON.stringify(hNoun) === JSON.stringify(aNoun) && new Set(await amy.evaluate(() => window.__gs.qs.map((q) => q.tname))).size === 5, "both players get the same noun questions, all five kinds");
+
     // ---- listening practice ----
     const p = await newPage("practice");
     await p.click("#tListen"); await p.waitForTimeout(500);
@@ -543,6 +556,26 @@ const mockSpeech = () => {
     const tr = await p.textContent("#tdref");
     ok(/moins le quart/.test(tr) && /mercredi/.test(tr) && /premier/.test(tr) && /au printemps/.test(tr) && (await p.locator("#tdref table").count()) >= 8, "cheat sheet: time, days, months, dates and seasons");
     await p.click("#tdm-q"); await p.click("#tdt-time"); await p.click("#aPrac");
+
+    // ---- Nouns ----
+    await p.click("#aNoun");
+    ok(await p.isVisible("#nouns") && /#nouns$/.test(p.url()), "Nouns tab opens");
+    const nb = await p.evaluate(() => { const N = __noun, bad = []; for (const st of ["gender", "def", "indef", "poss", "dem"]) for (let i = 0; i < 600; i++) { const q = N.make(st, Math.random), need = st === "gender" ? 2 : 4;
+      if (q.opts.length !== need || new Set(q.opts.map(topicNorm)).size !== need || q.opts.indexOf(q.ans) < 0 || /undefined|NaN/.test(q.prompt + q.ans + q.hint + q.explain)) bad.push(st + ": " + q.prompt); }
+      const f = (w) => N.SING.find((n) => n.w === w), x = (w, pl) => ({ n: f(w), pl: !!pl });
+      return { bad, n: N.NOUNS.length, check: [N.def(x("avion")), N.def(x("chaise")), N.def(x("sac")), N.def(x("chaise", 1)), N.indef(x("amie")), N.indef(x("table", 1)), N.dem(x("oiseau")), N.dem(x("hôtel")), N.dem(x("sac")), N.dem(x("amie")), N.dem(x("chaise", 1)),
+        N.poss(x("amie"), N.OWNERS[0]), N.poss(x("chaise"), N.OWNERS[0]), N.poss(x("école"), N.OWNERS[2]), N.poss(x("sac"), N.OWNERS[3]), N.poss(x("chaise", 1), N.OWNERS[5])].join(" "),
+        pl: ["table", "bras", "prix", "oiseau", "jeu", "cheval", "hôpital", "genou"].map(N.plural).join(" "), g: ["voyage", "nation", "tourisme", "santé", "café", "chaise", "sac"].map((w) => N.genderRule(w)[0]).join("") }; });
+    ok(nb.bad.length === 0 && nb.n > 400, "3,000 noun questions over " + nb.n + " nouns: right number of different choices, one right" + (nb.bad.length ? ": " + nb.bad.slice(0, 3).join("; ") : ""));
+    ok(nb.check === "l' la le les une des cet cet ce cette ces mon ma son notre leurs", "articles, demonstratives and possessives follow the handout (" + nb.check + ")");
+    ok(nb.pl === "tables bras prix oiseaux jeux chevaux hôpitaux genoux" && nb.g === "mfmfmfm", "plurals and the gender-by-ending rules");
+    await p.click("#nnm-dem");
+    await p.locator("#nnopts button").nth(await p.evaluate(() => __noun.state.cur.opts.indexOf(__noun.state.cur.ans))).click();
+    ok(/Correct/.test(await p.textContent("#nnfb")) && /1\. Singular or plural\?/.test(await p.textContent("#nnwhy")) && (await lastSaid(p)) === (await p.evaluate(() => __noun.state.cur.say)), "answer explained with the elimination steps and read aloud");
+    await p.click("#nnm-ref");
+    const nr = await p.textContent("#nnref");
+    ok(/Elimination/.test(nr) && /son \/ sa \/ ses/.test(nr) && /cet oiseau/.test(nr) && (await p.locator("#nnref table").count()) >= 6, "cheat sheet: gender, articles, possessives, demonstratives, plurals");
+    await p.click("#nnm-def"); await p.click("#aPrac");
 
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {
