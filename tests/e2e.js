@@ -5,6 +5,29 @@ process.env.PORT = process.env.PORT || "3918";
 const { server } = require("../server.js");
 const URL = "http://localhost:" + process.env.PORT + "/";
 
+// the class worksheet's answers (written by hand), plus right answers that must be accepted and wrong ones that must be refused
+const KEY = {
+ numbers:["quatorze","vingt-sept","trente-huit","quarante-cinq","cinquante et un","soixante-trois","soixante-douze","quatre-vingts","quatre-vingt-quatorze","cent"],
+ time24:["Il est huit heures quinze.","Il est treize heures quarante-cinq.","Il est seize heures vingt.","Il est dix-neuf heures cinquante.","Il est vingt-deux heures cinq."],
+ time12:["Il est sept heures et quart du matin.","Il est deux heures et demie de l'après-midi.","Il est six heures moins le quart du soir.","Il est midi.","Il est minuit."],
+ days:["mardi, jeudi","samedi, dimanche","mercredi","dimanche"],
+ months:["le printemps","l'été","l'automne","l'hiver","février, avril","juillet, septembre","décembre"],
+ inf:["lire","écrire","aller","venir","faire","prendre","boire","voir","vouloir","pouvoir"],
+ sentences:["Je viens de l'école.","J'écris dans mon livre.","Elle va au marché.","Nous faisons nos devoirs.","Vous prenez le bus.","Ils boivent de l'eau.","Il lit un journal.","Je vois mon ami.",
+   "Je suis venu de l'école.","J'ai écrit dans mon livre.","Elle est allée au marché.","Nous avons fait nos devoirs.","Vous avez pris le bus.","Ils ont bu de l'eau.","Il a lu un journal.","J'ai vu mon ami.",
+   "Je viendrai de l'école.","J'écrirai dans mon livre.","Elle ira au marché.","Nous ferons nos devoirs.","Vous prendrez le bus.","Ils boiront de l'eau.","Il lira un journal.","Je verrai mon ami."],
+ tense:["présent","passé composé","futur simple","passé composé","présent","futur simple","passé composé","futur simple","présent","passé composé"],
+ adj:["un petit garçon","une voiture rouge","une belle fleur","un film ennuyeux","une vieille dame","un étudiant intelligent","une bonne idée","le premier chapitre","une robe chère","de nouveaux amis"],
+ comp:["plus rapide que","aussi intelligente que","moins chaud que","le meilleur","plus chères que","moins rapide que","la plus intelligente","meilleur que","aussi faciles que","la plus grande"],
+ dem:["cette","ce","cet","ces","cet","cette","cet","ces","cet","cette"],
+ vocab:["la chambre","la cuisine","la salle de bain","le salon","la porte","la fenêtre","la table","le lit","la voiture","le train","le bus","l'avion","le vélo","la gare","l'aéroport",
+   "le magasin","le supermarché","la boulangerie","l'argent","le prix","le sac","le cadeau","la plage","la mer","la montagne","l'hôtel","la valise","le passeport","le voyage",
+   "le père","la mère","le frère","la sœur","le fils","la fille","le grand-père","le professeur","le médecin","l'étudiante","le boulanger","le serveur","l'infirmière","l'ingénieur",
+   "un Français","une Française","un Indien","une Indienne","un Américain","une Canadienne","un Anglais"]};
+// a few other right answers the checker must accept, and wrong ones it must refuse
+const ACCEPT = {sentences:[[8,"Je suis venue de l'école."],[15,"J'ai vu mon amie."]],adj:[[9,"des nouveaux amis"]],comp:[[6,"la fille la plus intelligente"]],time12:[[1,"deux heures et demie de l'après-midi"]],vocab:[[11,"un avion"],[0,"une chambre"],[10,"l'autobus"]],months:[[0,"printemps"]]};
+const REFUSE = {sentences:[[10,"Elle a allé au marché."],[10,"Elle est allé au marché."]],adj:[[0,"un garçon petit"],[2,"une beau fleur"]],comp:[[7,"plus bon que"]],vocab:[[0,"le chambre"],[11,"la avion"]],time12:[[2,"Il est cinq heures quarante-cinq du soir."]],dem:[[2,"ce"]]};
+
 let failed = 0;
 const ok = (c, msg) => { console.log((c ? "PASS " : "FAIL ") + msg); if (!c) failed++; };
 
@@ -158,6 +181,22 @@ const mockSpeech = () => {
       for (const nr of ["0-20", "70-99", "0-100", "years"]) for (let s = 1; s <= 40; s++) window.__vbv.build({ kind: "num", nr, ns: "mix", n: 10, seed: s }).forEach((q) => {
         if (new Set(q.opts).size !== 4 || q.ans < 0 || (q.style === "n2f" && q.opts.some((o, i) => i !== q.ans && valid[o] === q.n))) out.push(nr + " " + q.n); }); return out; });
     ok(nq.length === 0, "1,600 number questions: 4 different answers, exactly one right" + (nq.length ? ": " + nq.slice(0, 3).join("; ") : ""));
+
+    // ---- Exam topics game ----
+    for (const pg of [host, amy]) { await pg.evaluate(() => { document.getElementById("gLeave").click(); }); await pg.waitForSelector("#gJoin:not([hidden])"); }
+    await host.click("#gCreateBtn"); await host.waitForSelector("#gLobby:not([hidden])");
+    const code5 = (await host.textContent("#gRoomCode")).trim();
+    await amy.fill("#gCode", code5); await amy.click("#gJoinBtn"); await amy.waitForSelector("#gLobby:not([hidden])");
+    await host.waitForFunction(() => !document.getElementById("gStart").disabled);
+    await host.selectOption("#cKind", "topic");
+    ok(await host.isVisible("#cTopF") && await host.isHidden("#cTnF") && (await host.locator("#cTop option").count()) === 13, "Exam topics game shows a topic picker (whole worksheet or one topic)");
+    await host.selectOption("#cTop", "all"); await host.selectOption("#cN", "20"); await host.click("#gStart");
+    for (const pg of [host, amy]) await pg.waitForFunction(() => window.__gs.i === 0, null, { timeout: 15000 });
+    const ht = await host.evaluate(() => window.__gs.qs.map((q) => q.topic + "|" + q.verb + "|" + q.opts[q.ans]));
+    const at = await amy.evaluate(() => window.__gs.qs.map((q) => q.topic + "|" + q.verb + "|" + q.opts[q.ans]));
+    ok(JSON.stringify(ht) === JSON.stringify(at) && new Set(ht.map((x) => x.split("|")[0])).size >= 10, "both players get the same questions, mixed across the worksheet's topics");
+    await amy.locator("#gOpts button").nth(await amy.evaluate(() => window.__gs.qs[0].ans)).click();
+    ok(/Correct/.test(await amy.textContent("#gFb")) && (await amy.textContent("#gEng")).length > 10 && await amy.isVisible("#gTense"), "right answer accepted, with the topic name and an explanation");
 
     // ---- listening practice ----
     const p = await newPage("practice");
@@ -377,6 +416,36 @@ const mockSpeech = () => {
     ok((await p.locator("#nref .ncell").count()) > 100 && /Rules and memory tricks/.test(await p.textContent("#ntrick summary")), "numbers cheat sheet and memory tricks are shown");
     ok((await tap("#nref .say", /^71 /)) === "soixante et onze", "tapping 71 on the cheat sheet says “soixante et onze”");
     await p.click("#aPrac");
+
+    // ---- Exam topics ----
+    await p.click("#aTop");
+    ok(await p.isVisible("#topics") && /#exam$/.test(p.url()) && (await p.locator("#tpicks button").count()) === 12, "Exam topics tab opens with all 12 worksheet topics");
+    const keyRes = await p.evaluate(([KEY, ACCEPT, REFUSE]) => { const out = { n: 0, bad: [] }, R = Math.random, ok = (q, a) => q.accept.some((x) => topicNorm(x) === topicNorm(a));
+      for (const id of TOPIC_ORDER) { const items = TOPICS[id].exam(R); if (items.length !== KEY[id].length) out.bad.push(id + " has " + items.length + " questions");
+        items.forEach((q, i) => { out.n++; if (topicNorm(q.ans) !== topicNorm(KEY[id][i])) out.bad.push(id + " #" + (i + 1) + ": " + q.ans + " ≠ " + KEY[id][i]);
+          if (q.opts.indexOf(q.ans) < 0 || new Set(q.opts.map(topicNorm)).size !== q.opts.length || q.opts.some((o) => o !== q.ans && ok(q, o))) out.bad.push(id + " #" + (i + 1) + " choices"); });
+        (ACCEPT[id] || []).forEach(([i, a]) => { if (!ok(items[i], a)) out.bad.push(id + " #" + (i + 1) + " should accept " + a); });
+        (REFUSE[id] || []).forEach(([i, a]) => { if (ok(items[i], a)) out.bad.push(id + " #" + (i + 1) + " should refuse " + a); }); }
+      return out; }, [KEY, ACCEPT, REFUSE]);
+    ok(keyRes.bad.length === 0 && keyRes.n === 155, "all " + keyRes.n + " worksheet answers match the answer key" + (keyRes.bad.length ? ": " + keyRes.bad.slice(0, 5).join("; ") : ""));
+    const genBad = await p.evaluate(() => { const out = []; for (const id of TOPIC_ORDER) for (let i = 0; i < 300; i++) { const q = TOPICS[id].gen(Math.random), need = /tense is/.test(q.ask) ? 3 : /masculine or feminine/.test(q.ask) ? 2 : 4;
+        if (q.opts.length !== need || new Set(q.opts.map(topicNorm)).size !== need || q.opts.indexOf(q.ans) < 0 || /undefined|NaN/.test(q.prompt + q.ans) || q.opts.some((o) => o !== q.ans && q.accept.some((a) => topicNorm(a) === topicNorm(o)))) out.push(id + ": " + q.prompt); } return out; });
+    ok(genBad.length === 0, "3,600 More-practice questions are well formed" + (genBad.length ? ": " + genBad.slice(0, 3).join("; ") : ""));
+    await p.click("#tp-time12"); await p.click("#ts-exam");
+    await p.fill("#ta", "Il est sept heures et quart du matin"); await p.press("#ta", "Enter");
+    ok(/Correct/.test(await p.textContent("#tfb")) && (await lastSaid(p)) === "Il est sept heures et quart du matin.", "typed answer checked, then read aloud");
+    await p.press("#ta", "Enter"); await p.fill("#ta", "deux heures et demie de l apres midi"); await p.press("#ta", "Enter");
+    ok(/check the accents/.test(await p.textContent("#tfb")), "missing accents and apostrophes: right, with a reminder");
+    await p.press("#ta", "Enter"); await p.fill("#ta", "cinq heures quarante-cinq du soir"); await p.press("#ta", "Enter");
+    ok(/Not quite/.test(await p.textContent("#tfb")) && /moins le quart/.test(await p.textContent("#tshow")), "wrong answer shows the right one (six heures moins le quart du soir)");
+    await p.click("#tp-dem");
+    await p.locator("#tm button", { hasText: /^cette$/ }).click();
+    ok(/Correct/.test(await p.textContent("#tfb")) && /feminine/.test(await p.textContent("#twhy")), "multiple-choice topic (ce / cet / cette / ces) with an explanation");
+    await p.click("#ts-more");
+    ok(/More practice/.test(await p.textContent("#tprog")), "More practice makes new questions");
+    await p.click("#tp-adj"); await p.click("#ts-ref");
+    ok(/BRAGS/.test(await p.textContent("#tref")) && (await p.locator("#tref .tkey li").count()) === 10, "cheat sheet has the rules, memory trick and the worksheet answers");
+    await p.click("#ts-exam"); await p.click("#aPrac");
 
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {
