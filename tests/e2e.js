@@ -618,6 +618,31 @@ const mockSpeech = () => {
     ok(/Elimination/.test(nr) && /son \/ sa \/ ses/.test(nr) && /cet oiseau/.test(nr) && (await p.locator("#nnref table").count()) >= 6, "cheat sheet: gender, articles, possessives, demonstratives, plurals");
     await p.click("#nnm-def"); await p.click("#aPrac");
 
+    // ---- Speaking with Azure (a stand-in SDK with realistic delays, and Chromium's fake microphone) ----
+    {
+      const sb = await chromium.launch({ args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--autoplay-policy=no-user-gesture-required"] });
+      const sc = await sb.newContext({ permissions: ["microphone"] }); await sc.addInitScript(require("./fake-azure.js"));
+      await sc.route("**/api/speech/token", (r) => r.fulfill({ json: { token: "t", region: "centralindia", expiresInSec: 540 } }));
+      const sp = await sc.newPage(); sp.on("pageerror", (e) => errors.push("speak: " + e.message));
+      await sp.goto(URL); await sp.click("#tSpeak"); await sp.waitForFunction(() => MIC.engine === "azure"); await sp.waitForTimeout(800);
+      ok((await sp.evaluate(() => __az.opened)) >= 2 && (await sp.evaluate(() => __az.gum)) === 0, "Speaking: Azure connections are opened before the first tap (the mic only on the tap)");
+      const tries = [];
+      for (let i = 0; i < 2; i++) { const t0 = Date.now(); await sp.click("#smic");
+        await sp.waitForFunction(() => /Correct|Not quite/.test(document.getElementById("sfb").textContent), null, { timeout: 20000 }); const ta = Date.now() - t0;
+        await sp.waitForFunction(() => /\d/.test(document.getElementById("sscore").textContent) && !/Scoring/.test(document.getElementById("sscore").textContent), null, { timeout: 20000 });
+        tries.push([ta, Date.now() - t0]); await sp.waitForTimeout(500); }
+      ok(/Correct/.test(await sp.textContent("#sfb")) && tries.every((t) => t[1] - t[0] < 250), "the pronunciation score arrives with the answer, not after it (" + tries.map((t) => (t[0] / 1000).toFixed(1) + " s / " + (t[1] / 1000).toFixed(1) + " s").join(", ") + ")");
+      ok((await sp.evaluate(() => __az.gum)) === 1, "Try again reuses the open microphone (asked for once in 2 tries)");
+      const closed = await sp.evaluate(async () => { const live = () => __az.streams.some((st) => st.getTracks().some((t) => t.readyState === "live"));
+        const before = live(); Object.defineProperty(document, "hidden", { configurable: true, get: () => true }); document.dispatchEvent(new Event("visibilitychange"));
+        delete document.hidden; return before && !live(); });
+      ok(closed, "the waiting microphone is switched off when the page is hidden");
+      await sp.click("#sskip"); await sp.waitForTimeout(600);
+      await sp.click("#smic"); await sp.waitForFunction(() => /Correct|Not quite/.test(document.getElementById("sfb").textContent), null, { timeout: 20000 });
+      ok(/Correct/.test(await sp.textContent("#sfb")) && (await sp.evaluate(() => __az.gum)) === 2, "after that, the next tap opens the microphone again and works");
+      await sb.close();
+    }
+
     ok(errors.length === 0, "no page errors" + (errors.length ? ": " + errors.join("; ") : ""));
   } catch (e) {
     console.log("FAIL " + e.message); failed++;

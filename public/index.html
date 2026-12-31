@@ -968,7 +968,12 @@ var CAP=(function(){var ctx=null;
       var s=ctx.createBufferSource();s.buffer=ctx.createBuffer(1,1,22050);s.connect(ctx.destination);s.start(0)}catch(e){}
     return ctx}
   // call straight from the tap: the mic is requested before any network wait
-  function open(){var c=unlock(),md=navigator.mediaDevices;
+  // after a try the mic stays open (paused) for a few seconds, so "Try again" starts at once; then it is closed
+  var parked=null,PARK_MS=12000;
+  function unpark(close){var m=parked;parked=null;if(m){clearTimeout(m.timer);if(close)m.api.close()}return m}
+  document.addEventListener("visibilitychange",function(){if(document.hidden)unpark(true)});
+  function open(){var c=unlock(),md=navigator.mediaDevices,m=unpark(false);
+    if(m&&!m.dead()){m.resume();return Promise.resolve(m.api)}
     if(!c||!md||!md.getUserMedia)return Promise.reject(new Error("no_mic"));
     return md.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(stream){
       var src=c.createMediaStreamSource(stream),proc=c.createScriptProcessor(4096,1,1),sink=null,q=[],stopped=false,ratio=c.sampleRate/16000,rest=new Float32Array(0);
@@ -980,14 +985,21 @@ var CAP=(function(){var ctx=null;
         rest=all.slice(Math.floor(n*ratio));
         if(sink)sink(out.buffer);else if(q.length<60)q.push(out.buffer)};   // keep what was said while Azure was connecting
       src.connect(proc);proc.connect(c.destination);
-      return{pipe:function(f){sink=f;q.forEach(f);q=[]},
-        close:function(){if(stopped)return;stopped=true;try{proc.disconnect();src.disconnect()}catch(e){}stream.getTracks().forEach(function(t){t.stop()})}}})}
+      var paused=false,me={};
+      var api={pipe:function(f){sink=f;q.forEach(f);q=[]},
+        close:function(){if(stopped)return;stopped=true;if(parked===me)unpark(false);try{proc.disconnect();src.disconnect()}catch(e){}stream.getTracks().forEach(function(t){t.stop()})},
+        // done with this try: stop sending audio, keep the mic for a moment in case of "Try again"
+        done:function(){if(stopped)return;sink=null;q=[];paused=true;unpark(true);me.timer=setTimeout(function(){if(parked===me)unpark(true)},PARK_MS);parked=me}};
+      me.api=api;me.dead=function(){return stopped||stream.getTracks().some(function(t){return t.readyState==="ended"})};
+      me.resume=function(){sink=null;q=[];rest=new Float32Array(0);paused=false};
+      var onaudio=proc.onaudioprocess;proc.onaudioprocess=function(e){if(!paused)onaudio(e)};
+      return api})}
   // one sound at a time: a new one stops the one still playing
   var cur=null;function hush(){if(cur){try{cur.onended=null;cur.stop()}catch(e){}cur=null}}
   function play(buf){var c=unlock();if(!c)return Promise.reject(new Error("no_audio"));
     return new Promise(function(res,rej){c.decodeAudioData(buf.slice(0),function(ab){hush();var s=c.createBufferSource();s.buffer=ab;s.connect(c.destination);cur=s;s.onended=function(){if(cur===s)cur=null;res()};s.start(0)},rej)})}
   return{unlock:unlock,open:open,play:play,hush:hush}})();
-var AZ=(function(){var tok=null,sdkP=null,active=null,voiceCache={},sayN=0;
+var AZ=(function(){var tok=null,sdkP=null,active=null,voiceCache={},sayN=0,warmSet=null,warmP=null,WARM_MS=4*60*1000;
   function token(){if(tok&&Date.now()<tok.until)return Promise.resolve(tok);
     return fetch("/api/speech/token",{cache:"no-store"}).then(function(r){if(!r.ok)throw new Error(r.status===503?"not_configured":"token "+r.status);return r.json()})
       .then(function(j){tok={token:j.token,region:j.region,until:Date.now()+Math.max(30,(j.expiresInSec||540)-30)*1000};return tok})}
@@ -1002,34 +1014,54 @@ var AZ=(function(){var tok=null,sdkP=null,active=null,voiceCache={},sayN=0;
     // end the answer after 1 s of quiet (with scoring on, Azure would otherwise listen ~30 s)
     o.c.setProperty(o.S.PropertyId.Speech_SegmentationSilenceTimeoutMs,"1000");
     return new o.S.SpeechRecognizer(o.c,o.S.AudioConfig.fromStreamInput(push))}
+  // a recogniser with its own audio stream, connected to Azure straight away (so a tap does not wait for the connection)
+  function pair(o){var push=pushStream(o.S),rec=recogniser(o,push);try{o.S.Connection.fromRecognizer(rec).openConnection()}catch(e){}return{push:push,rec:rec}}
+  function drop(w){if(!w)return;[w.a,w.b].forEach(function(p){if(p){try{p.push.close()}catch(e){}try{p.rec.close()}catch(e){}}})}
+  // two ready recognisers: a = what was said, b = the pronunciation score; both hear the same audio at the same time
+  function warm(){if(warmSet&&Date.now()-warmSet.at<WARM_MS)return Promise.resolve(warmSet);drop(warmSet);warmSet=null;
+    if(!warmP)warmP=cfg().then(function(o){warmP=null;warmSet={o:o,a:pair(o),b:pair(o),at:Date.now()};return warmSet},function(e){warmP=null;throw e});return warmP}
+  function take(){return warm().then(function(w){if(warmSet===w)warmSet=null;return w})}
+  function result(S,r){if(!r)return null;var p=S.PronunciationAssessmentResult.fromResult(r),dr=p.detailResult||{};
+    return{score:p.pronunciationScore,acc:p.accuracyScore,flu:p.fluencyScore,comp:p.completenessScore,
+      words:(dr.Words||[]).map(function(w){var a=w.PronunciationAssessment||{};return{w:w.Word,acc:a.AccuracyScore,err:a.ErrorType}})}}
+  // the quiet start and end of a recording, cut off before it is sent again (less audio to wait for)
+  function trim(chunks){function loud(b){var a=new Int16Array(b);for(var i=0;i<a.length;i+=4)if(a[i]>900||a[i]<-900)return true;return false}
+    var f=0,l=chunks.length-1;while(f<=l&&!loud(chunks[f]))f++;while(l>=f&&!loud(chunks[l]))l--;if(f>l)return chunks;
+    return chunks.slice(Math.max(0,f-3),Math.min(chunks.length,l+4))}
   // one recognition: gives the result, or null when nothing was understood
-  function once(S,rec,push,also){return new Promise(function(res,rej){
-    var me={end:function(){if(also)also();try{push.close()}catch(x){}try{rec.close()}catch(x){}if(active===me)active=null}};active=me;
+  function once(S,rec,push,also,side){return new Promise(function(res,rej){
+    var me={end:function(){if(also)also();try{push.close()}catch(x){}try{rec.close()}catch(x){}if(active===me)active=null}};if(!side)active=me;
     rec.recognizeOnceAsync(function(r){var bad=r.reason===S.ResultReason.Canceled&&S.CancellationDetails.fromResult(r);me.end();
       if(bad&&bad.errorDetails)rej(new Error(bad.errorDetails));else res(r.reason===S.ResultReason.RecognizedSpeech?r:null)},
       function(e){me.end();rej(new Error(String(e)))})})}
-  function score(ref,chunks){return cfg().then(function(o){var S=o.S,push=pushStream(S);chunks.forEach(function(b){push.write(b)});push.close();
-    var rec=recogniser(o,push);
-    new S.PronunciationAssessmentConfig(ref,S.PronunciationAssessmentGradingSystem.HundredMark,S.PronunciationAssessmentGranularity.Word,true).applyTo(rec);
-    return once(S,rec,push).then(function(r){if(!r)return null;var p=S.PronunciationAssessmentResult.fromResult(r),dr=p.detailResult||{};
-      return{score:p.pronunciationScore,acc:p.accuracyScore,flu:p.fluencyScore,comp:p.completenessScore,
-        words:(dr.Words||[]).map(function(w){var a=w.PronunciationAssessment||{};return{w:w.Word,acc:a.AccuracyScore,err:a.ErrorType}})}})})}
+  function paConfig(S,ref){return new S.PronunciationAssessmentConfig(ref,S.PronunciationAssessmentGradingSystem.HundredMark,S.PronunciationAssessmentGranularity.Word,true)}
+  // fallback: send the (trimmed) recording again, to score it against another answer
+  function score(ref,chunks){return cfg().then(function(o){var S=o.S,push=pushStream(S);trim(chunks).forEach(function(b){push.write(b)});push.close();
+    var rec=recogniser(o,push);paConfig(S,ref).applyTo(rec);
+    return once(S,rec,push,null,true).then(function(r){return result(S,r)})})}
   return{
     available:function(){return token().then(function(){return true},function(){return false})},
     preload:function(){return sdk().then(function(){return true},function(){return false})},   // SDK only, no token: used at page launch
-    prepare:function(){return cfg().then(function(){return true},function(){return false})},   // load the SDK early, so a tap starts at once
+    prepare:function(){return warm().then(function(){return true},function(){return false})},   // load the SDK and connect early, so a tap starts at once
     // mic: an open recording from CAP.open(); its audio is streamed to Azure.
     // Two separate checks, because pronunciation scoring is told the answer and then "hears" it even when something else was said:
-    // 1. plain recognition decides what was said; 2. result.score(ref) replays the same recording to score the pronunciation.
+    // 1. plain recognition decides what was said; 2. the score. Both listen to the same audio at the same time, on connections
+    // opened in advance, so the score is ready about when the answer is. result.score(ref) gives it (another ref: sent again).
     listen:function(phrases,mic){if(active)active.end();
-      return cfg().then(function(o){var S=o.S,rec0=[],push=pushStream(S),rec=recogniser(o,push);
+      return take().then(function(w){var o=w.o,S=o.S,rec0=[],a=w.a,b=w.b,paP=null;
       // nudge the recogniser towards the expected spelling, so "ils parlent" is not written "il parle"
-      try{var pl=S.PhraseListGrammar.fromRecognizer(rec);phrases.forEach(function(p){pl.addPhrase(p)})}catch(e){}
+      try{var pl=S.PhraseListGrammar.fromRecognizer(a.rec);phrases.forEach(function(p){pl.addPhrase(p)})}catch(e){}
+      try{paConfig(S,phrases[0]).applyTo(b.rec)}catch(e){try{b.push.close();b.rec.close()}catch(x){}b=null}
+      function ends(){if(b)try{b.push.close()}catch(x){}}
       // safety net: after 10 s stop sending audio, so Azure answers with what it heard so far
-      var cap=setTimeout(function(){mic.close();try{push.close()}catch(x){}},10000);
-      function stop(){clearTimeout(cap);mic.close()}
-      mic.pipe(function(b){rec0.push(b.slice(0));try{push.write(b)}catch(e){}});
-      return once(S,rec,push,stop).then(function(r){return{text:r?r.text:"",score:function(ref){return score(ref,rec0)}}})})},
+      var cap=setTimeout(function(){(mic.done||mic.close)();try{a.push.close()}catch(x){}ends()},10000);
+      function stop(){clearTimeout(cap);(mic.done||mic.close)();ends()}
+      mic.pipe(function(x){rec0.push(x.slice(0));try{a.push.write(x)}catch(e){}if(b)try{b.push.write(x.slice(0))}catch(e){}});
+      if(b){paP=once(S,b.rec,b.push,null,true).then(function(r){return result(S,r)});paP.catch(function(){})}
+      return once(S,a.rec,a.push,stop).then(function(r){setTimeout(function(){warm().catch(function(){})},0);
+        return{text:r?r.text:"",score:function(ref){var again=function(){return score(ref,rec0)};
+          return paP&&ref===phrases[0]?paP.then(function(x){return x||again()},again):again()}}},
+        function(e){ends();throw e})})},
     stop:function(){if(active){active.end();active=null}},
     // the voice is fetched as audio and played through the sound unlocked by the tap (works on iPad and iPhone)
     // only the latest request speaks: audio that arrives after a newer request is dropped (it resolves quietly)
